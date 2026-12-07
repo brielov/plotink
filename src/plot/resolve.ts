@@ -242,7 +242,11 @@ function extent(
         if (type !== undefined && type !== "band") {
           fail(`an ordinal channel cannot use the ${type} ${scale} scale`);
         }
-        if (!c.band) unsupported(`an ordinal x on ${m.kind}`);
+        if (!c.band) {
+          fail(
+            `an ordinal x on ${m.kind} is not supported yet (pass numbers or Dates, not strings)`,
+          );
+        }
         // A band's domain is its keys (bandKeys); the numeric extent only marks it bound.
         bound = true;
         lo = hi = 0;
@@ -429,7 +433,8 @@ function labelsFor(
       : type === "utc"
         ? new Date(t)
         : t;
-    const parts = String(o.tickFormat!(value, i, base[i]!.join("\n"))).split("\n");
+    // A nullish result is no label, as Plot leaves a missing text channel undrawn.
+    const parts = String(o.tickFormat!(value, i, base[i]!.join("\n")) ?? "").split("\n");
     if (lines < 2 || parts.length === 1) return [parts.join(" ")];
     return [parts[0]!, parts.slice(1).join(" ")];
   });

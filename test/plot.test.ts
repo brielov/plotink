@@ -495,3 +495,13 @@ test("boolean options and tickFormat are checked (M3 acceptance F1, R1)", () => 
     at({ stretch: false, y: { grid: false, nice: 5, zero: true }, x: { axis: false } })(),
   ).toContain("<svg");
 });
+
+test("a tickFormat returning null or undefined draws no label text (acceptance R4)", () => {
+  const svg = plot({
+    width: 300,
+    height: 150,
+    y: { tickFormat: () => undefined as never },
+    marks: [lineY([1, 2, 3])],
+  });
+  expect(svg).not.toContain("undefined");
+});

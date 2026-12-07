@@ -156,7 +156,9 @@ describe("areaY", () => {
         height: 120,
         marks: [areaY([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })],
       }),
-    ).toThrow("charts-svg: an ordinal x on areaY is not supported yet");
+    ).toThrow(
+      "charts-svg: an ordinal x on areaY is not supported yet (pass numbers or Dates, not strings)",
+    );
     expect(() => areaY(5 as never, {})).toThrow("charts-svg: areaY data must be iterable");
   });
 });

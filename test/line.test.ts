@@ -113,7 +113,7 @@ describe("line", () => {
       { k: "b", v: 2 },
     ];
     expect(() => plot({ ...base, marks: [line(s, { x: "k", y: "v" })] })).toThrow(
-      /^charts-svg: an ordinal x on line is not supported yet$/,
+      /^charts-svg: an ordinal x on line is not supported yet \(pass numbers or Dates, not strings\)$/,
     );
     const b = [{ k: true, v: 1 }];
     expect(() => plot({ ...base, marks: [line(b, { x: "k", y: "v" })] })).toThrow(

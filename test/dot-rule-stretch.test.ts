@@ -68,7 +68,9 @@ describe("dot", () => {
     expect(dot([{ x: null, y: 1 }], { x: "x", y: "y" }).drawable).toBe(false);
     expect(() =>
       plot({ ...size, marks: [dot([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })] }),
-    ).toThrow("charts-svg: an ordinal x on dot is not supported yet");
+    ).toThrow(
+      "charts-svg: an ordinal x on dot is not supported yet (pass numbers or Dates, not strings)",
+    );
   });
 });
 
@@ -98,7 +100,7 @@ describe("rules", () => {
     );
     expect(plot({ ...size, marks: [ruleY([null, NaN])] })).toBe("");
     expect(() => plot({ ...size, marks: [ruleX(["a"])] })).toThrow(
-      "charts-svg: an ordinal x on ruleX is not supported yet",
+      "charts-svg: an ordinal x on ruleX is not supported yet (pass numbers or Dates, not strings)",
     );
     expect(() => ruleX(3 as never)).toThrow("charts-svg: ruleX values must be iterable");
     expect(() => ruleY([1], { strokeWidth: NaN })).toThrow(RangeError);
