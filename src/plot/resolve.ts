@@ -594,7 +594,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const yo = options.y ?? {};
   if (marks.length === 0) return undefined;
   // Plot's inference: an explicit type, then barY's band hint, then utc from a Date domain or
-  // a time channel, then linear. Only an explicit type or the hint can make a channel an error.
+  // a time channel, then linear. extent gets only the explicit type or hint: an inferred
+  // utc never makes a channel an error.
   const banded = marks.some((mk) =>
     Object.values(mk.channels).some((c) => c.scale === "x" && c.band),
   );
