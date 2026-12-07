@@ -223,3 +223,64 @@ test("plot refuses options of the wrong kind instead of ignoring them", () => {
     }
   }
 });
+
+test("extreme but valid combinations: a string with no NaN, or a prefixed non-internal error", () => {
+  const rule = { x: [ruleX([0])], y: [ruleY([0])] };
+  const cases: [string, object][] = [];
+  for (const axis of ["x", "y"] as const) {
+    for (const domain of [
+      [-1e308, 1e308],
+      [-1.7e308, 1.7e308],
+      [0, 1e308],
+    ]) {
+      for (const ticks of [[1e308], [-1e308, 0, 1e308], 3, undefined]) {
+        for (const extra of [{}, { grid: true }, { nice: true }, { tickFormat: () => "t" }]) {
+          cases.push([
+            `${axis} ${String(domain)} ${String(ticks)} ${JSON.stringify(extra)}`,
+            { marks: rule[axis], [axis]: { domain, ticks, ...extra } },
+          ]);
+        }
+      }
+    }
+  }
+  for (const domain of [
+    [0, 1e16],
+    [-1e16, 0],
+    [0, 8.64e15],
+  ]) {
+    for (const ticks of [[1e15, 9e15], 5, undefined]) {
+      cases.push([
+        `utc ${String(domain)} ${String(ticks)}`,
+        { marks: [ruleX([1e15])], x: { type: "utc", domain, ticks } },
+      ]);
+    }
+  }
+  for (const [what, o] of cases) {
+    holds(what, () => {
+      const svg = plot({ width: 360, height: 200, ...o } as never);
+      if (/NaN|Infinity/.test(svg)) broken.push(`${what}: NaN or Infinity in output`);
+      return svg;
+    });
+  }
+  report();
+});
+
+test("a number past the Date range on a utc x is missing, as an invalid Date is", () => {
+  const rows = [
+    { t: Date.UTC(2020, 0, 1), y: 1 },
+    { t: Date.UTC(2020, 6, 1), y: 3 },
+    { t: Date.UTC(2021, 0, 1), y: 2 },
+  ];
+  const path = (r: object[], o: object) =>
+    plot({ width: 560, height: 280, marks: [line(r, { x: "t", y: "y" })], ...o }).match(
+      /<path[^>]*d="([^"]*)"/,
+    )![1];
+  for (const bad of [1.6e17, -1.6e17, 8.64e15 + 1]) {
+    expect(path([...rows, { t: bad, y: 2 }], { x: { type: "utc" } })).toBe(
+      path(rows, { x: { type: "utc" } }),
+    );
+    // Inferred utc: a Date series beside the number row.
+    const dates = rows.map((d) => ({ ...d, t: new Date(d.t) }));
+    expect(path([...dates, { t: bad, y: 2 }], {})).toBe(path(dates, {}));
+  }
+});

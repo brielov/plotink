@@ -14,6 +14,9 @@ import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
+
+/** The Date range (ms): ECMAScript's TimeClip bound. */
+const MAX_TIME = 8.64e15;
 import {
   MAX_SIZE,
   MAX_TICKS,
@@ -257,7 +260,18 @@ function extent(
   marks: readonly Mark[],
   scale: "x" | "y",
   type: ScaleType | undefined,
+  dateDomain = false,
 ): { lo: number; hi: number; time: boolean } | undefined {
+  // On a utc scale (given, or inferred from a Date domain or a time channel) a number past
+  // the Date range is missing, as Plot's `new Date(x)` makes it; a time channel is clipped.
+  const utc =
+    type === "utc" ||
+    (type === undefined &&
+      (dateDomain ||
+        marks.some((m) =>
+          Object.values(m.channels).some((c) => c.scale === scale && c.kind === "time"),
+        )));
+  const limit = utc ? MAX_TIME : Infinity;
   let lo = Infinity;
   let hi = -Infinity;
   let time = false;
@@ -302,7 +316,7 @@ function extent(
       const values = c.values;
       for (let i = 0; i < values.length; i++) {
         const v = values[i]!;
-        if (!(v > floor && v < Infinity)) continue;
+        if (!(v > floor && v < Infinity) || Math.abs(v) > limit) continue;
         some = true;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
@@ -421,6 +435,8 @@ function tickValues(
     return Array.from({ length: Math.ceil(n / k) }, (_, i) => i * k);
   }
   if (Array.isArray(o.ticks)) {
+    // A span that overflows projects every tick to NaN (R1); computed ticks are NaN there too.
+    if (!Number.isFinite(d[1] - d[0])) return [];
     const lo = Math.min(d[0], d[1]);
     const hi = Math.max(d[0], d[1]);
     const inside = [...new Set(o.ticks.map(Number))].filter((t) => t >= lo && t <= hi);
@@ -530,7 +546,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   );
   const xTypeOption = xo.type ?? (banded ? "band" : undefined);
   const yType = yo.type === "log" ? "log" : "linear";
-  const ex = extent(marks, "x", xTypeOption);
+  const ex = extent(marks, "x", xTypeOption, isDate(xo.domain?.[0]));
   const ey = extent(marks, "y", yo.type as ScaleType | undefined);
   // No defined value on any scale: "" before any layout error (I9).
   if (ex === undefined && ey === undefined) return undefined;
@@ -548,6 +564,9 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const xAxis = ex !== undefined && xAxisOn;
   const yAxis = ey !== undefined && yAxisOn;
   const xType: ScaleType = xTypeOption ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
+  if (xType === "utc" && xo.domain?.some((v) => Math.abs(+v) > MAX_TIME)) {
+    badNumber(`x.domain of a utc scale must lie within ±${MAX_TIME} ms (the Date range)`);
+  }
   const band = xType === "band" ? bandKeys(marks, xo) : undefined;
   if (band && band.keys.length === 0) return undefined;
   if (

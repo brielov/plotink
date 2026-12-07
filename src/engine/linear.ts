@@ -131,13 +131,15 @@ export function linearScale(
   }
   const span = d1 - d0;
   const constant = Number.isNaN(span) ? Number.NaN : 0.5;
+  // Finite values only; on utc also none past the Date range, as Plot's `new Date(x)` makes it.
+  const limit = type === "utc" ? 8.64e15 : Number.MAX_VALUE;
   return {
     type,
     bandwidth: 0,
     project(src, dst) {
       for (let i = 0; i < src.length; i++) {
         const v = src[i]!;
-        if (!Number.isFinite(v)) {
+        if (!(Math.abs(v) <= limit)) {
           dst[i] = Number.NaN;
           continue;
         }
