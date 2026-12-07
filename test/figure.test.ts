@@ -7,6 +7,8 @@ import { describe, expect, test } from "bun:test";
 import { SaxesParser } from "saxes";
 
 import { dot, line, plot, responsive, standalone, stylesheet } from "../src/index.ts";
+import type { Size } from "../src/index.ts";
+import { checkDefs } from "./oracles/defs.ts";
 import { assertWellFormed } from "./oracles/xml.ts";
 
 /** WCAG 2 relative luminance of `#rrggbb`. */
@@ -63,6 +65,11 @@ describe("stylesheet", () => {
     // #767676 is the classic 4.54:1 grey on white; #777777 is 4.48:1.
     expect(contrast("#767676", "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#777777", "#ffffff")).toBeLessThan(4.5);
+    // Each floor rejects a token value about 0.1 under it: #787878 is 4.42:1, #969696 2.96:1.
+    expect(contrast("#787878", "#ffffff")).toBeLessThan(4.5);
+    expect(contrast("#787878", "#ffffff")).toBeGreaterThan(4.4);
+    expect(contrast("#969696", "#ffffff")).toBeLessThan(3);
+    expect(contrast("#969696", "#ffffff")).toBeGreaterThan(2.9);
   });
 
   test("rules applying a token reset the markup's opacity, so tokens are final colours", () => {
@@ -146,6 +153,13 @@ describe("standalone", () => {
     );
     expect(() => standalone("<div></div>")).toThrow(TypeError);
     expect(() => standalone('<svg class="chart"></svg>')).toThrow(/viewBox/);
+    expect(() => standalone('<svg viewBox="0 0 1 1"')).toThrow(TypeError);
+  });
+
+  test("a `>` inside a root attribute value does not end the tag", () => {
+    expect(standalone('<svg aria-label="a>b" viewBox="0 0 4 2"><g/></svg>', "")).toBe(
+      '<svg aria-label="a>b" viewBox="0 0 4 2" xmlns="http://www.w3.org/2000/svg" width="4" height="2"><g/></svg>',
+    );
   });
 });
 
@@ -205,6 +219,17 @@ describe("responsive", () => {
     expect(() => responsive(stub, [null as never])).toThrow(TypeError);
     expect(() => responsive(stub, [{ width: "1", height: 2 } as never])).toThrow(TypeError);
     expect(() => responsive(stub, [])).toThrow(RangeError);
+    // Holes in a sparse array are checked, not skipped.
+    const holeAtEnd: { width: number; height: number }[] = [
+      { width: 360, height: 240 },
+      { width: 560, height: 280 },
+    ];
+    holeAtEnd.length = 3;
+    expect(() => responsive(stub, holeAtEnd)).toThrow(/^charts-svg: responsive sizes\[2\]/);
+    // oxlint-disable-next-line no-sparse-arrays
+    expect(() => responsive(stub, [, { width: 100, height: 100 }] as Size[])).toThrow(
+      /^charts-svg: responsive sizes\[0\]/,
+    );
     expect(() => responsive(stub, [{ width: 0, height: 2 }])).toThrow(RangeError);
     expect(() => responsive(stub, [{ width: Infinity, height: 2 }])).toThrow(RangeError);
     expect(() =>
@@ -260,6 +285,10 @@ describe("responsive", () => {
       );
       assertWellFormed(standalone(chart({ width: 300, height: 200 })));
       assertWellFormed(standalone(chart({ width: 300, height: 200 }), h));
+      // Def checks: on standalone output, and on each render of a figure (checkDefs reads
+      // the first <defs> only).
+      checkDefs(standalone(chart({ width: 300, height: 200 })));
+      for (const r of responsive(chart).split('<div class="chart-size">').slice(1)) checkDefs(r);
     }
   });
 });

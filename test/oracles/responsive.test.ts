@@ -134,7 +134,11 @@ function selectorMatches(sel: Compound[], el: Element, parent: Element, wrapper:
   return false;
 }
 
-/** The container query's truth for container width c: `(width >= Xpx)`, `(Xpx > width)`. */
+/**
+ * The container query's truth for container width c: `(width >= Xpx)`, `(Xpx > width)`.
+ * Any other unit (`em`, `rem`) throws, which is how V4 checks that switching does not
+ * depend on the root font size (the plan's "at root font sizes 10 and 20 px").
+ */
 function holds(query: string, c: number): boolean {
   return query.split(" and ").every((q) => {
     let m = /^\(width >= ([\d.e+-]+)px\)$/.exec(q.trim());

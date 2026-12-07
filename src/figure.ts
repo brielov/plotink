@@ -78,7 +78,9 @@ export const stylesheet: string =
 function checkSizes(sizes: unknown): readonly Size[] {
   if (!Array.isArray(sizes)) fail("responsive sizes must be an array of { width, height }");
   if (sizes.length === 0) badNumber("responsive sizes must not be empty");
-  sizes.forEach((s: unknown, i) => {
+  // An index loop, not forEach: a hole in a sparse array must be checked, not skipped.
+  for (let i = 0; i < sizes.length; i++) {
+    const s: unknown = sizes[i];
     if (typeof s !== "object" || s === null)
       fail(`responsive sizes[${i}] must be { width, height }`);
     const { width, height } = s as Record<string, unknown>;
@@ -92,7 +94,7 @@ function checkSizes(sizes: unknown): readonly Size[] {
       if (width / prev > MAX_RATIO)
         badNumber(`responsive adjacent widths must differ by at most ${MAX_RATIO}× (D21)`);
     }
-  });
+  }
   return sizes as readonly Size[];
 }
 
@@ -136,8 +138,10 @@ export function standalone(svg: string, css: string = stylesheet): string {
   if (typeof css !== "string") fail("standalone css must be a string");
   if (svg === "") return "";
   if (!svg.startsWith("<svg ")) fail("standalone takes an <svg …> string");
-  const close = svg.indexOf(">");
-  if (close < 0) fail("standalone takes an <svg …> string");
+  // The end of the root tag: the first `>` outside a quoted attribute value.
+  const tag = /^<svg(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(svg);
+  if (!tag) fail("standalone takes an <svg …> string");
+  const close = tag[0].length - 1;
   const selfClosing = svg[close - 1] === "/";
   const open = svg.slice(0, selfClosing ? close - 1 : close);
   const box = /\sviewBox="([^"]*)"/.exec(open);
