@@ -78,7 +78,7 @@ describe("plot output", () => {
   test("x grid is off by default and vertical when on", () => {
     expect(plot(goal)).not.toMatch(/class="chart-grid" x1="[^0]/);
     const svg = plot({ ...goal, x: { grid: true } });
-    expect(svg).toMatch(/<line class="chart-grid" x1="91.31" x2="91.31" y1="0" y2="217.5"/);
+    expect(svg).toMatch(/<line class="chart-grid" x1="91.2" x2="91.2" y1="0" y2="217.5"/);
   });
 
   test("axis: false omits the labels and their margin", () => {

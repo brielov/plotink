@@ -155,14 +155,26 @@ describe("numberLabels", () => {
   });
 });
 
+const NOTO = "/usr/share/fonts/noto/NotoSans-Regular.ttf";
+const hasNoto = await Bun.file(NOTO).exists();
+
 describe("metrics", () => {
+  test.skipIf(!hasNoto)("sans is exactly what scripts/metrics.ts generates", async () => {
+    const { generate } = await import("../scripts/metrics.ts");
+    const { widths, fallback } = await generate("--helvetica", NOTO);
+    expect([...sans.widths].map((w) => Math.round(w * 1000) / 1000)).toEqual(widths);
+    expect(sans.fallback).toBe(fallback);
+  });
   test("measure sums advances in em times size", () => {
-    expect(measure("10", 10, sans)).toBeCloseTo(11.12, 5);
-    expect(measure("1.5", 10, sans)).toBeCloseTo(13.9, 5);
+    // Digits: max(Helvetica 0.556, Noto Sans 0.572); ".": max(0.278, 0.268).
+    expect(measure("10", 10, sans)).toBeCloseTo(11.44, 5);
+    expect(measure("1.5", 10, sans)).toBeCloseTo(14.22, 5);
     expect(measure("ab", 10, mono)).toBeCloseTo(12, 5);
     expect(measure(String.fromCharCode(0xa0), 10, sans)).toBeCloseTo(2.78, 5);
-    expect(measure("€", 10, sans)).toBeCloseTo(6, 5);
-    expect(measure("😀", 10, sans)).toBeCloseTo(6, 5);
+    // Outside 32–255: the fallback, Helvetica's minus (0.584), so U+2212 is never short.
+    expect(measure("€", 10, sans)).toBeCloseTo(5.84, 5);
+    expect(measure(String.fromCharCode(0x2212), 10, sans)).toBeCloseTo(5.84, 5);
+    expect(measure("😀", 10, sans)).toBeCloseTo(5.84, 5);
     expect(measure("", 10, sans)).toBe(0);
   });
 });
