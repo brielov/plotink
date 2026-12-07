@@ -353,3 +353,36 @@ describe("defs", () => {
     expect(one).not.toContain(String.fromCharCode(0xffff));
   });
 });
+
+describe("axes off (CP6 review)", () => {
+  const ys = Array.from({ length: 50 }, (_, i) => Math.sin(i / 5));
+  test("an axis-free sparkline only needs room for itself", () => {
+    const r = resolve({
+      width: 100,
+      height: 20,
+      x: { axis: false },
+      y: { axis: false },
+      marks: [lineY(ys)],
+    })!;
+    expect(r.margin.bottom).toBe(0);
+    expect(r.innerHeight).toBe(4);
+  });
+  test("a grid without its axis keeps the hinted ticks", () => {
+    const r = resolve({
+      width: 800,
+      height: 300,
+      x: { axis: false, grid: true },
+      marks: [lineY(ys)],
+    })!;
+    expect(r.x.ticks).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45]);
+    const big = resolve({
+      width: 800,
+      height: 300,
+      font: { size: 30 },
+      y: { axis: false },
+      marks: [lineY(ys)],
+    })!;
+    const hinted = resolve({ width: 800, height: 300, font: { size: 30 }, marks: [lineY(ys)] })!;
+    expect(big.y.ticks.length).toBeGreaterThan(hinted.y.ticks.length);
+  });
+});

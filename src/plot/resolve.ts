@@ -9,6 +9,11 @@ import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
 import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
+import { timeLabels } from "../engine/time-format.ts";
+import { utcNice, utcTicks } from "../engine/utc.ts";
+import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
+import { hasRun } from "../marks/mark.ts";
+import type { Mark } from "../marks/mark.ts";
 
 /** Projects plain numbers through a scale. */
 export function project(values: readonly number[], scale: Scale): Float64Array {
@@ -16,11 +21,6 @@ export function project(values: readonly number[], scale: Scale): Float64Array {
   scale.project(Float64Array.from(values), out);
   return out;
 }
-import { timeLabels } from "../engine/time-format.ts";
-import { utcNice, utcTicks } from "../engine/utc.ts";
-import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
-import { hasRun } from "../marks/mark.ts";
-import type { Mark } from "../marks/mark.ts";
 
 export interface ScaleOptions {
   type?: "linear" | "log" | "utc" | "band";
@@ -306,7 +306,10 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const bottomFor = (lines: number) =>
     Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : yAxis ? fontSize / 2 : 0);
   // The inner-size check depends on options only, so it assumes one line of x labels.
-  const optionsBottom = Math.max(m.bottom ?? 0, xo.axis !== false ? 14 + fontSize : fontSize / 2);
+  const optionsBottom = Math.max(
+    m.bottom ?? 0,
+    xo.axis !== false ? 14 + fontSize : yo.axis !== false ? fontSize / 2 : 0,
+  );
   if (height - top - optionsBottom <= 0 || width - minLeft - right <= 0) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
@@ -359,8 +362,9 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       for (let i = 1; i < ys.length; i++) if (ys[i]! - ys[i - 1]! < 1.5 * fontSize) return false;
       return true;
     };
+    // An axis without labels has nothing to fit: its grid keeps the hinted ticks.
     const yFit = ey
-      ? fit(yo, "linear", yDomain, innerHeight / 35, 1, yOk)
+      ? fit(yo, "linear", yDomain, innerHeight / 35, 1, yAxis ? yOk : () => true)
       : { ticks: [], labels: [] };
     let yLabels = yAxis ? yFit.labels : [];
     let labelWidth = 0;
@@ -406,7 +410,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       return true;
     };
     const xFit = ex
-      ? fit(xo, xType, xDomain, innerWidth / 80, lines, lines > 0 ? xOk : () => false)
+      ? fit(xo, xType, xDomain, innerWidth / 80, lines, lines > 0 ? xOk : () => true)
       : { ticks: [], labels: [] };
     const xLabels = lines > 0 ? xFit.labels : [];
 

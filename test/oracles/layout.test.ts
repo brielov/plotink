@@ -121,7 +121,8 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
       ? { top: Math.floor(r() * 30), bottom: Math.floor(r() * 40), left: Math.floor(r() * 60) }
       : undefined;
   const minH = Math.max(margin?.top ?? 16, font / 2) + Math.max(margin?.bottom ?? 0, 14 + font) + 1;
-  const width = 120 + Math.floor(r() * 1480);
+  // From below the smallest width that renders (the 'no inner plot' error is skipped).
+  const width = r() < 0.1 ? 20 + Math.floor(r() * 120) : 120 + Math.floor(r() * 1480);
   const height = Math.ceil(minH + (r() < 0.15 ? r() * 3 * font : r() * (800 - minH)));
   const n = 2 + Math.floor(r() * 400);
   const [lo, hi] = r() < 0.15 ? domain(r) : [r() * 1000 - 500, r() * 1e6];
@@ -155,8 +156,25 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     font: { size: font },
     locale: ["en-US", "es-AR", "de-DE"][Math.floor(r() * 3)],
     margin,
-    x: { axis: xAxisOff ? false : undefined, nice: r() < 0.3 ? true : undefined },
-    y: { axis: yAxisOff ? false : undefined, nice: r() < 0.5 ? true : undefined },
+    x: {
+      axis: xAxisOff ? false : undefined,
+      nice: r() < 0.3 ? true : undefined,
+      // A random two-line tickFormat exercises the L = 2 path on any scale type.
+      tickFormat:
+        r() < 0.1 ? (_v: unknown, i: number) => (i % 2 ? `t${i}\nline ${i}` : `${i}`) : undefined,
+    },
+    y: {
+      axis: yAxisOff ? false : undefined,
+      nice: r() < 0.5 ? true : undefined,
+      // Explicit arrays (thinned by every k-th value), dense enough to need thinning.
+      ticks:
+        r() < 0.1
+          ? ((k) =>
+              Array.from({ length: k }, (_, i) => lo * (1 - i / (k - 1)) + hi * (i / (k - 1))))(
+              2 + Math.floor(r() * 60),
+            )
+          : undefined,
+    },
     marks: [mark],
   };
   const iwRough = width - 0.4 * width - 16;
@@ -185,6 +203,7 @@ test(
       try {
         svg = plot(options);
       } catch (e) {
+        if (e instanceof RangeError && e.message.includes("no inner plot")) continue;
         throw new Error(`threw at ${where}: ${String(e)}`);
       }
       if (svg === "") continue;
