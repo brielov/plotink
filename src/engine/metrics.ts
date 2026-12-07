@@ -23,7 +23,11 @@ function table(fill: number, entries: Readonly<Record<string, number>>): Float32
 
 /** Provisional proportional sans metrics, close to Arial for digits and punctuation. */
 export const sans: FontMetrics = {
-  widths: table(0.6, { "0123456789": 0.556, ".,  ": 0.278, "-": 0.333 }),
+  widths: table(0.6, {
+    "0123456789": 0.556,
+    [`., ${String.fromCharCode(0xa0)}`]: 0.278,
+    "-": 0.333,
+  }),
   fallback: 0.6,
 };
 
