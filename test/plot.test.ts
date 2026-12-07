@@ -18,10 +18,12 @@ function check(svg: string): string {
 
 async function golden(name: string, svg: string): Promise<void> {
   const file = Bun.file(`${import.meta.dir}/fixtures/${name}.svg`);
-  if (process.env.UPDATE_GOLDEN === "1" || !(await file.exists())) {
+  if (process.env.UPDATE_GOLDEN === "1") {
     await Bun.write(file, svg);
     return;
   }
+  if (!(await file.exists()))
+    throw new Error(`missing golden ${name}; run UPDATE_GOLDEN=1 bun test`);
   expect(svg).toBe(await file.text());
 }
 
@@ -168,7 +170,7 @@ describe("degenerate data never throws", () => {
     ).toEqual([]);
   });
 
-  test("a niced domain that overflows falls back to the un-niced one", () => {
+  test("nice keeps an overflowing domain unchanged", () => {
     const r = resolve({
       width: 300,
       height: 120,
@@ -241,6 +243,8 @@ describe("option coverage", () => {
     ["domain of dates", { y: { domain: [new Date(0), new Date(1)] } }],
     ["domain of three", { y: { domain: [0, 1, 2] } }],
     ["invalid id", { id: "1abc" }],
+    ["ticks Infinity", { y: { ticks: Infinity } }],
+    ["x.ticks -Infinity", { x: { ticks: -Infinity } }],
   ];
   for (const [name, o] of invalid) {
     test(`${name} is a programmer error`, () => {
@@ -252,6 +256,14 @@ describe("option coverage", () => {
     expect(resolve({ ...goal, y: { domain: [0, 3000] } })!.y.domain).toEqual([0, 3000]);
     expect(resolve({ ...goal, y: { nice: true } })!.y.domain).toEqual([900, 1450]);
     expect(resolve({ ...goal, y: { zero: true } })!.y.domain[0]).toBe(0);
+    // Plot: zero applies to explicit domains too and keeps their direction.
+    expect(resolve({ ...goal, y: { domain: [5, 10], zero: true } })!.y.domain).toEqual([0, 10]);
+    expect(resolve({ ...goal, y: { domain: [10, 5], zero: true } })!.y.domain).toEqual([10, 0]);
+    expect(
+      resolve({ ...goal, marks: [lineY([-3, -2])], y: { domain: [-10, -5], zero: true } })!.y
+        .domain,
+    ).toEqual([-10, 0]);
+    expect(resolve({ ...goal, y: { domain: [-5, 10], zero: true } })!.y.domain).toEqual([-5, 10]);
     expect(resolve({ ...goal, marks: [lineY([0, 87])], y: { nice: 2 } })!.y.domain).toEqual([
       0, 100,
     ]);

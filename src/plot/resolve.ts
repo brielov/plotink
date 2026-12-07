@@ -99,8 +99,8 @@ function positive(name: string, v: unknown): number {
 function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
   if (o.type !== undefined && o.type !== "linear") unsupported(`${axis}.type "${o.type}"`);
   if (Array.isArray(o.ticks)) unsupported(`${axis}.ticks as an array`);
-  if (o.ticks !== undefined && (typeof o.ticks !== "number" || Number.isNaN(o.ticks))) {
-    fail(`${axis}.ticks must be a number`);
+  if (o.ticks !== undefined && (typeof o.ticks !== "number" || !Number.isFinite(o.ticks))) {
+    fail(`${axis}.ticks must be a finite number`);
   }
   for (const k of ["inset", "padding", "paddingInner", "paddingOuter"] as const) {
     if (o[k] !== undefined) unsupported(`${axis}.${k}`);
@@ -157,11 +157,18 @@ function extent(
 }
 
 function domainOf(o: ScaleOptions, e: { lo: number; hi: number; zero: boolean }): [number, number] {
-  let d: [number, number] = o.domain
+  const d: [number, number] = o.domain
     ? [o.domain[0] as number, o.domain[1] as number]
     : [e.lo, e.hi];
-  if (!o.domain && (o.zero === true || (e.zero && o.zero !== false))) {
-    d = [Math.min(0, d[0]), Math.max(0, d[1])];
+  // Plot: an explicit `zero` applies to any domain; a zero baseline only to an inferred one.
+  // The endpoint nearer zero becomes 0, so the domain keeps its direction.
+  if (o.zero === true || (!o.domain && e.zero && o.zero !== false)) {
+    const min = Math.min(d[0], d[1]);
+    const max = Math.max(d[0], d[1]);
+    if (min > 0 || max < 0) {
+      if (Math.sign(d[1] - d[0]) !== Math.sign(min)) d[1] = 0;
+      else d[0] = 0;
+    }
   }
   // d3's nice keeps a domain whose span overflows as it is, so this stays finite.
   return o.nice ? niceDomain(d, o.nice === true ? 10 : o.nice) : d;

@@ -5,9 +5,13 @@
  */
 import { expect, test } from "bun:test";
 
+import * as d3s from "d3-scale";
+
+import { measure, sans } from "../../src/engine/metrics.ts";
 import { lineY, plot } from "../../src/index.ts";
-import type { PlotOptions } from "../../src/index.ts";
-import { budget, domain, magnitude, rng } from "./random.ts";
+import type { PlotOptions, ScaleOptions } from "../../src/index.ts";
+import { resolve } from "../../src/plot/resolve.ts";
+import { LONG_TIMEOUT, budget, domain, magnitude, rng } from "./random.ts";
 import { assertWellFormed } from "./xml.ts";
 
 const SEED = 0x9107;
@@ -30,58 +34,100 @@ function data(r: () => number): (number | null)[] {
   });
 }
 
-/** Two consecutive finite values: drawable whenever the domain is inferred from the data. */
-function finiteRun(values: readonly (number | null)[]): boolean {
-  for (let i = 1; i < values.length; i++) {
-    if (Number.isFinite(values[i - 1]) && Number.isFinite(values[i])) return true;
+/** The y domain Plot would use, built independently: explicit or extent, then zero. */
+function yDomain(
+  values: readonly (number | null)[],
+  y: ScaleOptions,
+): [number, number] | undefined {
+  const finite = values.filter((v): v is number => Number.isFinite(v));
+  if (finite.length === 0) return undefined;
+  const d: [number, number] = y.domain
+    ? [y.domain[0] as number, y.domain[1] as number]
+    : [Math.min(...finite), Math.max(...finite)];
+  if (y.zero) {
+    // Plot's createScaleQ: replace the endpoint nearer zero, keeping the order.
+    const [min, max] = [Math.min(...d), Math.max(...d)];
+    if (min > 0 || max < 0) {
+      if (Math.sign(d[1] - d[0]) !== Math.sign(min)) d[1] = 0;
+      else d[0] = 0;
+    }
   }
+  return d;
+}
+
+/**
+ * I9's expected answer from d3-scale, not from resolve(): drawable iff two consecutive
+ * values project to |py| < 1e9. x is the index on [0, n − 1], which always projects inside.
+ */
+function expectDrawable(values: readonly (number | null)[], o: PlotOptions): boolean {
+  const y = o.y ?? {};
+  const d = yDomain(values, y);
+  if (d === undefined) return false;
+  const innerHeight = o.height - 16 - (o.font!.size! + 14);
+  const scale = d3s.scaleLinear().domain(d).range([innerHeight, 0]);
+  if (y.nice) scale.nice(y.nice === true ? 10 : y.nice);
+  const ok = (v: number | null) => {
+    if (!Number.isFinite(v)) return false;
+    const p = scale(v!);
+    return Number.isFinite(p) && Math.abs(p) < 1e9;
+  };
+  for (let i = 1; i < values.length; i++) if (ok(values[i - 1]!) && ok(values[i]!)) return true;
   return false;
 }
 
-test("random lineY plots never throw, stay well-formed and satisfy I5 and I9", () => {
-  const r = rng(SEED);
-  const cases = budget(500, 50_000);
-  for (let c = 0; c < cases; c++) {
-    const values = data(r);
-    const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
-    const minHeight = 16 + 3 * fontSize + 16;
-    const options: PlotOptions = {
-      width: 120 + Math.floor(r() * 1480),
-      height: Math.ceil(minHeight + r() * (800 - minHeight)),
-      label: r() < 0.5 ? "Series" : undefined,
-      locale: r() < 0.5 ? "en-US" : "es-AR",
-      font: { size: fontSize },
-      x: r() < 0.2 ? { grid: true } : {},
-      y: {
-        nice: r() < 0.5 ? true : r() < 0.5 ? 5 : undefined,
-        domain: r() < 0.2 ? domain(r) : undefined,
-        zero: r() < 0.2 ? true : undefined,
-      },
-      marks: [lineY(values)],
-    };
-    const where = `seed ${SEED} case ${c}: ${JSON.stringify({ ...options, marks: values.map(String) })}`;
-    let svg: string;
-    try {
-      svg = plot(options);
-    } catch (e) {
-      throw new Error(`threw at ${where}: ${String(e)}`);
-    }
-    if (svg !== "") {
+test(
+  "random lineY plots never throw, stay well-formed and satisfy I5 and I9",
+  () => {
+    const r = rng(SEED);
+    const cases = budget(500, 50_000);
+    for (let c = 0; c < cases; c++) {
+      const values = data(r);
+      const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
+      const minHeight = 16 + 3 * fontSize + 16;
+      const options: PlotOptions = {
+        width: 120 + Math.floor(r() * 1480),
+        height: Math.ceil(minHeight + r() * (800 - minHeight)),
+        label: r() < 0.5 ? "Series" : undefined,
+        locale: r() < 0.5 ? "en-US" : "es-AR",
+        font: { size: fontSize },
+        x: r() < 0.2 ? { grid: true } : {},
+        y: {
+          nice: r() < 0.5 ? true : r() < 0.5 ? 5 : undefined,
+          domain: r() < 0.2 ? domain(r) : undefined,
+          zero: r() < 0.2 ? true : undefined,
+        },
+        marks: [lineY(values)],
+      };
+      const where = `seed ${SEED} case ${c}: ${JSON.stringify({ ...options, marks: values.map(String) })}`;
+      let svg: string;
       try {
-        assertWellFormed(svg);
+        svg = plot(options);
       } catch (e) {
-        throw new Error(`malformed at ${where}: ${String(e)}`);
+        throw new Error(`threw at ${where}: ${String(e)}`);
       }
-      if (I5.test(svg)) throw new Error(`I5 at ${where}: ${svg}`);
+      if (svg !== "") {
+        try {
+          assertWellFormed(svg);
+        } catch (e) {
+          throw new Error(`malformed at ${where}: ${String(e)}`);
+        }
+        if (I5.test(svg)) throw new Error(`I5 at ${where}: ${svg}`);
+      }
+      // I9 against an independent expectation, plus: a non-empty chart draws a line.
+      if ((svg !== "") !== expectDrawable(values, options)) throw new Error(`I9 at ${where}`);
+      if (svg !== "" && !/class="chart-line" d="M[^"]*L/.test(svg)) {
+        throw new Error(`I9: frame without a line at ${where}`);
+      }
+      // Layout invariant: a shown y gutter fits its widest label and stays under the cap.
+      const layout = resolve(options);
+      if (layout && layout.y.labels.length > 0) {
+        const widest = Math.max(...layout.y.labels.map((l) => measure(l, fontSize, sans)));
+        if (layout.margin.left < widest + 8 || layout.margin.left > 0.4 * options.width) {
+          throw new Error(`layout at ${where}: left ${layout.margin.left}, widest ${widest}`);
+        }
+      }
     }
-    // I9, both directions, without trusting plot's own drawability check: a non-empty
-    // chart draws a line, and finite runs on an inferred domain always draw.
-    if (svg !== "" && !/class="chart-line" d="M[^"]*L/.test(svg)) {
-      throw new Error(`I9: frame without a line at ${where}`);
-    }
-    if (svg === "" && !options.y?.domain && finiteRun(values)) {
-      throw new Error(`I9: "" for drawable data at ${where}`);
-    }
-  }
-  expect(true).toBe(true);
-});
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);

@@ -44,3 +44,6 @@ export function domain(r: () => number): [number, number] {
   const b = magnitude(r);
   return [a, b];
 }
+
+/** Per-test timeout for oracle tests: bun's default 5 s is too short for the long budget. */
+export const LONG_TIMEOUT = 600_000;
