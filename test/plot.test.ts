@@ -543,3 +543,53 @@ test("a stroke width of 0 is kept, not read as unset", () => {
     /class="chart-area"[^>]* stroke-width="0"/,
   );
 });
+
+test("I9 metamorphic: adding a mark with no defined value never changes the output", () => {
+  const size = { width: 400, height: 200 };
+  const day = (i: number) => new Date(Date.UTC(2024, 0, 1 + i));
+  const bases: Mark[][] = [
+    [
+      line(
+        [
+          { x: 1e16, y: 1 },
+          { x: 2e16, y: 2 },
+          { x: 3e16, y: 3 },
+        ],
+        { x: "x", y: "y" },
+      ),
+    ],
+    [
+      line(
+        [
+          { x: day(0), y: 1 },
+          { x: day(5), y: 3 },
+        ],
+        { x: "x", y: "y" },
+      ),
+    ],
+    [lineY([3, 1, 4, 1, 5])],
+    [
+      areaY(
+        [
+          { x: 1, y: 2 },
+          { x: 2, y: -1 },
+        ],
+        { x: "x", y: "y" },
+      ),
+    ],
+    [ruleY([0, 2])],
+  ];
+  const inert = (): Mark[] => [
+    ruleX([null]),
+    ruleX([new Date(Number.NaN)]),
+    ruleY([Number.NaN]),
+    dot([{ x: null, y: null }], { x: "x", y: "y" }),
+    dot([{ x: new Date(Number.NaN), y: 2 }], { x: "x", y: "y" }),
+    line([{ x: new Date(Number.NaN), y: 1 }], { x: "x", y: "y" }),
+  ];
+  for (const marks of bases) {
+    const want = plot({ ...size, marks });
+    expect(want).not.toBe("");
+    for (const extra of inert()) expect(plot({ ...size, marks: [...marks, extra] })).toBe(want);
+  }
+});

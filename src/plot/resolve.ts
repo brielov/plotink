@@ -269,7 +269,10 @@ function extent(
     (type === undefined &&
       (dateDomain ||
         marks.some((m) =>
-          Object.values(m.channels).some((c) => c.scale === scale && c.kind === "time"),
+          // Only a time channel with a defined value binds the scale (and makes it utc).
+          Object.values(m.channels).some(
+            (c) => c.scale === scale && c.kind === "time" && c.values.some(Number.isFinite),
+          ),
         )));
   const limit = utc ? MAX_TIME : Infinity;
   let lo = Infinity;
