@@ -25,7 +25,8 @@ test(`linear engine equals d3 on ${CASES} generated domains`, () => {
   const r = rng(SEED);
   for (let c = 0; c < CASES; c++) {
     const [d0, d1] = domain(r);
-    const count = Math.floor(r() * 51);
+    // Plot passes fractional hints (innerHeight / 35), so a third of the counts are fractional.
+    const count = r() < 0.33 ? r() * 50 : Math.floor(r() * 51);
     const where = `seed ${SEED} case ${c}: domain [${d0}, ${d1}] count ${count}`;
 
     const ours = ticks(d0, d1, count);
