@@ -247,33 +247,30 @@ function validate(o: PlotOptions): void {
   checkScaleOptions("y", o.y ?? {});
 }
 
+/** Whether a time channel with a defined value is bound to `scale` (only such a one binds it). */
+function timeBound(marks: readonly Mark[], scale: "x" | "y"): boolean {
+  return marks.some((m) =>
+    Object.values(m.channels).some(
+      (c) => c.scale === scale && c.kind === "time" && c.values.some(Number.isFinite),
+    ),
+  );
+}
+
 /**
- * The finite extent of every channel bound to `scale`, whether any is a time channel, or
- * undefined if none is bound. D19 on the resolved scale: only barY's ordinal x reaches a
- * band scale, and nothing else does. A channel with no defined value takes no part.
+ * The finite extent of every channel bound to `scale`, or undefined if none is bound. D19
+ * on the resolved scale: only barY's ordinal x reaches a band scale, and nothing else does.
+ * A channel with no defined value takes no part. On a utc scale a number past the Date range
+ * is missing, as Plot's `new Date(x)` makes it (a time channel is already clipped).
  */
 function extent(
   marks: readonly Mark[],
   scale: "x" | "y",
   type: ScaleType | undefined,
-  dateDomain = false,
-): { lo: number; hi: number; time: boolean } | undefined {
-  // On a utc scale (given, or inferred from a Date domain or a time channel) a number past
-  // the Date range is missing, as Plot's `new Date(x)` makes it; a time channel is clipped.
-  const utc =
-    type === "utc" ||
-    (type === undefined &&
-      (dateDomain ||
-        marks.some((m) =>
-          // Only a time channel with a defined value binds the scale (and makes it utc).
-          Object.values(m.channels).some(
-            (c) => c.scale === scale && c.kind === "time" && c.values.some(Number.isFinite),
-          ),
-        )));
+  utc: boolean,
+): { lo: number; hi: number } | undefined {
   const limit = utc ? MAX_TIME : Infinity;
   let lo = Infinity;
   let hi = -Infinity;
-  let time = false;
   let bound = false;
   for (const m of marks) {
     for (const c of Object.values(m.channels)) {
@@ -323,11 +320,10 @@ function extent(
       // No defined value: the channel takes no part (its mark is not drawable on this scale).
       if (!some) continue;
       bound = true;
-      if (c.kind === "time") time = true;
     }
   }
   if (!bound) return undefined;
-  return { lo, hi, time };
+  return { lo, hi };
 }
 
 /**
@@ -597,14 +593,23 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const xo = options.x ?? {};
   const yo = options.y ?? {};
   if (marks.length === 0) return undefined;
-  // Plot's inference: an explicit type, then barY's band hint (then, below, time or linear).
+  // Plot's inference: an explicit type, then barY's band hint, then utc from a Date domain or
+  // a time channel, then linear. Only an explicit type or the hint can make a channel an error.
   const banded = marks.some((mk) =>
     Object.values(mk.channels).some((c) => c.scale === "x" && c.band),
   );
   const xTypeOption = xo.type ?? (banded ? "band" : undefined);
+  const xType: ScaleType =
+    xTypeOption ?? (isDate(xo.domain?.[0]) || timeBound(marks, "x") ? "utc" : "linear");
   const yType = yo.type === "log" ? "log" : "linear";
-  const ex = extent(marks, "x", xTypeOption, isDate(xo.domain?.[0]));
-  const ey = extent(marks, "y", yo.type as ScaleType | undefined);
+  const ex = extent(marks, "x", xTypeOption, xType === "utc");
+  // y is never utc; an untyped y with a time channel still drops values past the Date range.
+  const ey = extent(
+    marks,
+    "y",
+    yo.type as ScaleType | undefined,
+    yo.type === undefined && timeBound(marks, "y"),
+  );
   // No defined value on any scale: "" before any layout error (I9).
   if (ex === undefined && ey === undefined) return undefined;
 
@@ -620,7 +625,6 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const minLeft = m.left ?? 0;
   const xAxis = ex !== undefined && xAxisOn;
   const yAxis = ey !== undefined && yAxisOn;
-  const xType: ScaleType = xTypeOption ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
   if (xType === "utc" && xo.domain?.some((v) => Math.abs(+v) > MAX_TIME)) {
     badNumber(`x.domain of a utc scale must lie within ±${MAX_TIME} ms (the Date range)`);
   }
