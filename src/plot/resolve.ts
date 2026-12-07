@@ -509,10 +509,14 @@ function bandLabels(
   kind: BandKeys["kind"],
   locale: string,
 ): Labels {
-  if (kind === "string") return keys.map((k) => [String(k)]);
   // One line: a time label's two lines joined, so a month or year change stays readable.
   if (kind === "time") return timeLabels(keys as number[], locale).map((l) => [l.join(" ")]);
-  return keys.map((k) => [exactLabel(k as number, locale)]);
+  return keys.map((k) => [keyLabel(k, kind, locale)]);
+}
+
+/** A string or number band key's label, which depends on the key alone. */
+function keyLabel(key: string | number, kind: BandKeys["kind"], locale: string): string {
+  return kind === "string" ? String(key) : exactLabel(key as number, locale);
 }
 
 /** Whether a label shows: one whose lines are all "" (an unlabelled log tick) is no label. */
@@ -687,21 +691,19 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     let count = countOf(o, hint);
     const all = tickValues(o, type, d, count, bk);
     let ticks = all;
-    // String and number band keys label alone, and every round keeps a subset of `all`:
-    // format them once, not per round. Time keys label against their neighbours, and a
-    // tickFormat gets the round's index, so those format per round.
-    const once =
-      bk && bk.kind !== "time" && !o.tickFormat
-        ? labelsFor(o, type, d, all, count, locale, lines, bk)
-        : undefined;
-    const at = once && new Map(all.map((t, i) => [t, once[i]!]));
+    // String and number band keys label alone, the same in every round: each is formatted
+    // once, when a round first needs it (the hopeless skip leaves most of a long number axis
+    // unformatted). Time keys label against their neighbours, and a tickFormat gets the
+    // round's index, so those format per round.
+    const own = bk && bk.kind !== "time" && !o.tickFormat ? bk : undefined;
+    const memo: string[][] = []; // by band index
     const thinned = Array.isArray(o.ticks) || bk !== undefined;
     for (let round = 0; ; round++) {
       // A round `hopeless` rules out fails `ok` whatever its labels: skip formatting them.
       // The next k depends only on the count, so the rounds that follow are the same.
       if (!(thinned && hopeless?.(ticks.length))) {
-        const labels = at
-          ? ticks.map((t) => at.get(t)!)
+        const labels = own
+          ? ticks.map((t) => (memo[t] ??= [keyLabel(own.keys[t]!, own.kind, locale)]))
           : labelsFor(o, type, d, ticks, count, locale, lines, bk);
         // Never a single label: under two, the axis shows none (degrade rule).
         if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
