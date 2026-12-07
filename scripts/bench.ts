@@ -28,11 +28,11 @@ function daily(n: number): { date: Date; sell: number }[] {
 
 const year = series(365);
 const yearRows = daily(365);
-const fifteenRows = daily(5479);
+const fifteenRows = daily(5475);
 const large = series(100_000);
 // Data is generated outside the timing; the timed run builds the mark and renders, as a
 // server does per request.
-const workloads: [name: string, mark: () => Mark, runs: number][] = [
+const workloads: [name: string, mark: () => Mark, runs: number, size?: [number, number]][] = [
   ["typical: 365 points, 720×260", () => lineY(year), 200],
   [
     "typical utc: 365 Date rows, 720×260 (target < 1 ms)",
@@ -40,18 +40,15 @@ const workloads: [name: string, mark: () => Mark, runs: number][] = [
     200,
   ],
   [
-    "utc 15-year daily: 5479 Date rows, 720×260",
+    "utc 15-year daily: 5475 Date rows, 800×320 (recorded only)",
     () => line(fifteenRows, { x: "date", y: "sell" }),
     50,
+    [800, 320],
   ],
   ["large: 100k points, 720×260 (unthinned until M4)", () => lineY(large), 20],
 ];
-for (const [name, mark, runs] of workloads) {
-  const ms = median(
-    () => plot({ width: 720, height: 260, marks: [mark()] }),
-    runs,
-    Math.ceil(runs / 10),
-  );
-  const bytes = plot({ width: 720, height: 260, marks: [mark()] }).length;
+for (const [name, mark, runs, [width, height] = [720, 260]] of workloads) {
+  const ms = median(() => plot({ width, height, marks: [mark()] }), runs, Math.ceil(runs / 10));
+  const bytes = plot({ width, height, marks: [mark()] }).length;
   console.log(`${name}: ${ms.toFixed(3)} ms median, ${bytes} B output`);
 }
