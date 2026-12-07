@@ -4,7 +4,7 @@
  */
 
 import type { Scale } from "../engine/scale.ts";
-import { escapeAttr, num } from "../svg/write.ts";
+import { escapeAttr } from "../svg/write.ts";
 
 export type { Scale };
 
@@ -57,11 +57,10 @@ export function hasRun(
   const n = columns[0]?.length ?? 0;
   let run = 0;
   for (let i = 0; i < n; i++) {
-    if (columns.every((c) => ok(c[i]!))) {
-      if (++run >= minRun) return true;
-    } else {
-      run = 0;
-    }
+    let all = true;
+    for (let j = 0; j < columns.length && all; j++) all = ok(columns[j]![i]!);
+    if (!all) run = 0;
+    else if (++run >= minRun) return true;
   }
   return false;
 }
@@ -85,19 +84,25 @@ function finite(name: string, v: number | undefined): number | undefined {
 
 /** Validates numeric style options up front, so bad options throw at mark creation. */
 export function checkStroke(style: StrokeStyle): void {
+  for (const k of ["fill", "fillOpacity"]) {
+    if (k in style) throw new TypeError(`charts-svg: ${k} on a line is not supported yet`);
+  }
   finite("strokeWidth", style.strokeWidth);
   finite("strokeOpacity", style.strokeOpacity);
   finite("opacity", style.opacity);
 }
 
-/** The optional stroke attributes, escaped, in their fixed order. */
+/**
+ * The optional stroke attributes, escaped, in their fixed order. Style numbers are
+ * written exactly (`String`), not rounded like coordinates.
+ */
 export function strokeAttrs(style: StrokeStyle): string {
   let out = "";
-  if (style.strokeOpacity !== undefined) out += ` stroke-opacity="${num(style.strokeOpacity)}"`;
+  if (style.strokeOpacity !== undefined) out += ` stroke-opacity="${style.strokeOpacity}"`;
   if (style.strokeDasharray !== undefined) {
     out += ` stroke-dasharray="${escapeAttr(style.strokeDasharray)}"`;
   }
-  if (style.opacity !== undefined) out += ` opacity="${num(style.opacity)}"`;
+  if (style.opacity !== undefined) out += ` opacity="${style.opacity}"`;
   return out;
 }
 

@@ -96,6 +96,12 @@ describe("lineY", () => {
     expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(TypeError);
     expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("charts-svg: opacity");
     expect(() => lineY([1, 2], { curve: "monotone-x" })).toThrow("not supported yet");
+    expect(() => lineY([1, 2], { fill: "red" } as never)).toThrow("not supported yet");
+  });
+
+  test("style numbers are written exactly", () => {
+    const svg = lineY([0, 1], { strokeWidth: 0.004, strokeOpacity: 0.125 }).render(ctx(2, 0, 1));
+    expect(svg).toContain('stroke-width="0.004" stroke-opacity="0.125"');
   });
 
   test("path equals d3-shape's line().defined().digits(2) on random gapped data", () => {
@@ -104,7 +110,7 @@ describe("lineY", () => {
       const n = Math.floor(r() * 40);
       const values = Array.from({ length: n }, () => {
         const k = r();
-        return k < 0.15 ? null : k < 0.2 ? NaN : (r() - 0.5) * Math.pow(10, Math.floor(r() * 8));
+        return k < 0.15 ? null : k < 0.2 ? NaN : (r() - 0.5) * Math.pow(10, Math.floor(r() * 17));
       });
       const c0 = ctx(n, -5e7, 5e7);
       const px = new Float64Array(n);

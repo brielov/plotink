@@ -78,7 +78,7 @@ export function lineY(values: Iterable<number | null | undefined>, options: Line
       if (!hasRun([px, py], 2, defined)) return "";
       return (
         `<path ${cls} d="${linearPath(px, py)}" fill="none" stroke="${stroke}" ` +
-        `stroke-width="${num(width)}"${extra} stroke-linejoin="round" stroke-linecap="round"/>`
+        `stroke-width="${width}"${extra} stroke-linejoin="round" stroke-linecap="round"/>`
       );
     },
   };
