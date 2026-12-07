@@ -1,23 +1,12 @@
 # charts-svg
 
-To install dependencies:
+Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
+d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-```bash
-bun install
+Not published to npm. Install from GitHub, pinned to a tag:
+
+```sh
+bun add github:brielov/charts-svg#v0.1.0
 ```
 
-To run:
-
-```bash
-bun run index.ts
-```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun fmt` to format the code.
-
-This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+Documentation is written as the library is built; see `docs/architecture.md`.

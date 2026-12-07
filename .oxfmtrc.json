@@ -1,0 +1,12 @@
+{
+  "sortImports": {
+    "customGroups": [
+      {
+        "groupName": "bun",
+        "elementNamePattern": ["bun"]
+      }
+    ],
+    "groups": [["bun", "builtin"], "external", "internal", ["parent", "sibling", "index"]]
+  },
+  "ignorePatterns": ["docs/**", "*.md"]
+}

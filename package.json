@@ -1,15 +1,60 @@
 {
   "name": "charts-svg",
-  "module": "index.ts",
+  "version": "0.0.0",
+  "description": "Server-side SVG charts for TypeScript: Observable Plot's model, a d3-canonical engine, zero dependencies.",
+  "keywords": [
+    "bun",
+    "chart",
+    "charts",
+    "d3",
+    "plot",
+    "server-side",
+    "svg"
+  ],
+  "homepage": "https://github.com/brielov/charts-svg#readme",
+  "bugs": "https://github.com/brielov/charts-svg/issues",
+  "license": "MIT",
+  "author": "Gabriel Vaquer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brielov/charts-svg.git"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "type": "module",
-  "private": true,
+  "sideEffects": false,
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
   "scripts": {
-    "typecheck": "bun check"
+    "test": "bun test",
+    "typecheck": "bun check",
+    "lint": "oxlint",
+    "format": "bun fmt",
+    "size": "bun scripts/size.ts",
+    "bench": "bun scripts/bench.ts",
+    "gallery": "bun scripts/gallery.ts",
+    "gate": "bun check && oxlint && bun test && bun scripts/size.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "^1.4.5",
+    "@types/d3-array": "^3.2.2",
+    "@types/d3-scale": "^4.0.9",
+    "d3-array": "^3.2",
+    "d3-scale": "^4.0.3",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "saxes": "^6.0.0"
   },
-  "peerDependencies": {
-    "typescript": "^7"
+  "engines": {
+    "bun": ">=1.4.0"
   }
 }
