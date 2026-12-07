@@ -202,7 +202,10 @@ and the SVG grows with the chart's width, not the data (a 50,000-point walk at 7
 about 2,500 vertices). The line looks the same; a dense, noisy area fill renders slightly
 more solid, because its hairline tips become whole vertices. Thinning follows x order:
 unsorted x is drawn as given, so sort your data if x is not already ordered. Points closer
-than a unit apart but separated by gaps are all kept.
+than a unit apart but separated by gaps are all kept. A column is one unit of `width`: under
+`stretch`, set `width` near the displayed width, or a chart shown much wider shows less
+detail. Points outside an explicit x domain are thinned in their own columns, not clamped,
+so they still add to the path.
 
 ## Development
 

@@ -62,10 +62,13 @@ function makeCase(r: () => number): Case {
   const pt = Float64Array.from(raw, (y) =>
     r() < gaps ? Number.NaN : 4 + ((hi - y) / (hi - lo || 1)) * (height - 8),
   );
-  // A band's lower edge follows the top at a smoothly varying distance, as a corridor does.
+  // A band's lower edge: the top at a varying distance plus its own noise, so thinning
+  // that follows one edge only fails.
   const pb =
     r() < 0.3
-      ? Float64Array.from(pt, (y, i) => Math.min(height - 2, y + 15 + 10 * Math.sin(i / 500)))
+      ? Float64Array.from(pt, (y, i) =>
+          Math.min(height - 2, y + 15 + 10 * Math.sin(i / 500) + r() * 20),
+        )
       : undefined;
   return {
     width,
@@ -232,10 +235,12 @@ for (let part = 0; part < parts; part++) {
     () => {
       const r = rng(0x55 + part);
       let worstGrey = 0;
+      let worstGrey64 = 0;
       for (let c = 0; c < total / parts; c++) {
         const k = makeCase(r);
         const { miss, grey } = compare(k);
         worstGrey = Math.max(worstGrey, grey[0]);
+        worstGrey64 = Math.max(worstGrey64, grey[1]);
         const limit = k.pb ? AREA_LIMIT : LINE_LIMIT;
         if (miss > limit) {
           const order =
@@ -245,7 +250,7 @@ for (let part = 0; part < parts; part++) {
         }
       }
       console.log(
-        `V5 part ${part + 1}: worst grey-level share > 16 levels ${(worstGrey * 100).toFixed(2)}%`,
+        `V5 part ${part + 1}: worst grey-level share > 16 levels ${(worstGrey * 100).toFixed(2)}%, > 64 ${(worstGrey64 * 100).toFixed(2)}%`,
       );
       expect(true).toBe(true);
     },
