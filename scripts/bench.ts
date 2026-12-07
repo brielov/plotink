@@ -1,5 +1,6 @@
 /** Render-time workloads. Median of repeated runs after warm-up; results go to docs/perf-log.md. */
-import { lineY, plot } from "../src/index.ts";
+import { line, lineY, plot } from "../src/index.ts";
+import type { Mark } from "../src/index.ts";
 
 function series(n: number): number[] {
   return Array.from(
@@ -20,17 +21,37 @@ function median(run: () => void, runs: number, warmup: number): number {
   return times[Math.floor(times.length / 2)]!;
 }
 
-const workloads: [name: string, n: number, runs: number][] = [
-  ["typical: 365 points, 720×260", 365, 200],
-  ["large: 100k points, 720×260 (unthinned until M4)", 100_000, 20],
-];
-for (const [name, n, runs] of workloads) {
+function daily(n: number): { date: Date; sell: number }[] {
   const values = series(n);
+  return values.map((sell, i) => ({ date: new Date(Date.UTC(2011, 0, 1) + i * 864e5), sell }));
+}
+
+const year = series(365);
+const yearRows = daily(365);
+const fifteenRows = daily(5479);
+const large = series(100_000);
+// Data is generated outside the timing; the timed run builds the mark and renders, as a
+// server does per request.
+const workloads: [name: string, mark: () => Mark, runs: number][] = [
+  ["typical: 365 points, 720×260", () => lineY(year), 200],
+  [
+    "typical utc: 365 Date rows, 720×260 (target < 1 ms)",
+    () => line(yearRows, { x: "date", y: "sell" }),
+    200,
+  ],
+  [
+    "utc 15-year daily: 5479 Date rows, 720×260",
+    () => line(fifteenRows, { x: "date", y: "sell" }),
+    50,
+  ],
+  ["large: 100k points, 720×260 (unthinned until M4)", () => lineY(large), 20],
+];
+for (const [name, mark, runs] of workloads) {
   const ms = median(
-    () => plot({ width: 720, height: 260, marks: [lineY(values)] }),
+    () => plot({ width: 720, height: 260, marks: [mark()] }),
     runs,
     Math.ceil(runs / 10),
   );
-  const bytes = plot({ width: 720, height: 260, marks: [lineY(values)] }).length;
+  const bytes = plot({ width: 720, height: 260, marks: [mark()] }).length;
   console.log(`${name}: ${ms.toFixed(3)} ms median, ${bytes} B output`);
 }

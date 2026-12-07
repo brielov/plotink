@@ -4,7 +4,12 @@ import { fixtures } from "../gallery/fixtures.ts";
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const panels = fixtures
   .map(([title, render]) => {
-    const svg = render() || '<p><em>empty ("")</em></p>';
+    const out = render();
+    // Shown at design size (the viewBox width), so label fit is judged as rendered.
+    const width = /viewBox="0 0 (\d+(?:\.\d+)?)/.exec(out)?.[1];
+    const svg = out
+      ? `<div style="max-width:${width}px">${out}</div>`
+      : '<p><em>empty ("")</em></p>';
     return `<section><h2>${escape(title)}</h2><div class="pair"><div class="light">${svg}</div><div class="dark">${svg}</div></div></section>`;
   })
   .join("\n");
