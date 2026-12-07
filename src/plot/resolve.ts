@@ -591,9 +591,10 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       for (let i = 1; i < ys.length; i++) if (ys[i]! - ys[i - 1]! < 1.5 * fontSize) return false;
       return true;
     };
+    // The count hint is Plot's: the range's extent (inset applied) over the tick spacing.
     // An axis without labels has nothing to fit: its grid keeps the hinted ticks.
     const yFit = ey
-      ? fit(yo, yType, yDomain, innerHeight / 35, 1, yAxis ? yOk : () => true)
+      ? fit(yo, yType, yDomain, (innerHeight - 2 * insetY) / 35, 1, yAxis ? yOk : () => true)
       : { ticks: [], labels: [] };
     let yLabels = yAxis ? yFit.labels : [];
     let labelWidth = 0;
@@ -655,7 +656,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       return true;
     };
     const xFit = ex
-      ? fit(xo, xType, xDomain, innerWidth / 80, lines, lines > 0 ? xOk : () => true)
+      ? fit(xo, xType, xDomain, (innerWidth - 2 * insetX) / 80, lines, lines > 0 ? xOk : () => true)
       : { ticks: [], labels: [] };
     const xLabels = lines > 0 ? xFit.labels : [];
 

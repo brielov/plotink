@@ -203,7 +203,11 @@ export function valueFormatters(
   }
   const f =
     yLog || (widest > 7 && largest >= 1e4)
-      ? numberFormat(locale, { notation: "compact", maximumSignificantDigits: 3 })
+      ? numberFormat(locale, {
+          notation: "compact",
+          maximumSignificantDigits: 3,
+          signDisplay: "negative",
+        })
       : fixed(locale, Math.min(100, p + 2));
   const number = (v: unknown) =>
     typeof v === "number" && Number.isFinite(v) ? minus(f.format(v)) : "";

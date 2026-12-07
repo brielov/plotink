@@ -13,7 +13,7 @@ import * as Plot from "@observablehq/plot";
 import * as d3 from "d3-array";
 import { parseHTML } from "linkedom";
 
-import { areaY, barY, line } from "../../src/index.ts";
+import { areaY, barY, line, plot } from "../../src/index.ts";
 import type { Mark, PlotOptions } from "../../src/index.ts";
 import { resolve } from "../../src/plot/resolve.ts";
 import { LONG_TIMEOUT, budget, domain, rng } from "./random.ts";
@@ -35,6 +35,8 @@ interface Case {
   options: PlotOptions;
   plotMarks: (d: Row[]) => Plot.Markish[];
   rows: Row[];
+  /** Bar cases: a second barY whose keys repeat some of the first's, so the union counts. */
+  extra: Row[];
   kind: "line" | "area" | "area-y1" | "bar-number" | "bar-date" | "bar-string";
 }
 
@@ -64,6 +66,17 @@ function makeCase(r: () => number): Case {
           : at;
     return kind === "area-y1" ? { x, y, y1: (y ?? 0) - Math.abs(hi - lo) * r() } : { x, y };
   });
+  // Bars: rows in random order, so the domain must be sorted, not taken in data order.
+  if (kind.startsWith("bar")) {
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+    }
+  }
+  const extra: Row[] =
+    kind.startsWith("bar") && r() < 0.5
+      ? rows.filter(() => r() < 0.4).map((d) => ({ x: d.x, y: value() }))
+      : [];
   const width = 400 + Math.floor(r() * 1000);
   const height = 300 + Math.floor(r() * 500);
   const pad =
@@ -93,16 +106,24 @@ function makeCase(r: () => number): Case {
     plotMarks = (d) => [Plot.areaY(d, { x: "x", y1: "y1", y2: "y" })];
   } else {
     mark = barY(rows, { x: "x", y: "y" } as never);
-    plotMarks = (d) => [Plot.barY(d, { x: "x", y: "y" })];
+    // Separate barY marks never stack each other in Plot (a stack is per mark).
+    plotMarks = (d) => [Plot.barY(d, { x: "x", y: "y" }), Plot.barY(extra, { x: "x", y: "y" })];
   }
-  return { options: { width, height, x, y, marks: [mark] }, plotMarks, rows, kind };
+  const marks = extra.length > 0 ? [mark, barY(extra, { x: "x", y: "y" } as never)] : [mark];
+  return { options: { width, height, x, y, marks }, plotMarks, rows, extra, kind };
 }
 
-/** Ticks d3 gives for the domain at the counts our fitting can reach from `count`. */
+/**
+ * Whether `ours` is d3's ticks of the domain at a count our fitting reaches from `count`:
+ * each round takes min(count, ticks − 1) × 0.75 of the previous round's ticks (D-M2).
+ */
 function reducedTicks(d: readonly number[], count: number, ours: readonly number[]): boolean {
-  for (let c = count, j = 0; j <= 20; j++, c = Math.min(c, ours.length) * 0.75) {
+  let c = count;
+  for (let j = 0; j <= 20; j++) {
     const t = d3.ticks(d[0]!, d[1]!, c);
     if (same(t, ours)) return true;
+    if (t.length <= 2) return false;
+    c = Math.min(c, t.length - 1) * 0.75;
   }
   return false;
 }
@@ -120,8 +141,11 @@ test(
       const { margin: m, innerWidth: iw, innerHeight: ih } = layout;
       const xo = k.options.x!;
       const yo = k.options.y!;
-      const yCount = typeof yo.ticks === "number" ? yo.ticks : ih / 35;
-      const xCount = iw / 80;
+      // Plot's own count rule, independent of ours: the range's extent (after inset) over
+      // the tick spacing. Plot gets no count unless the case sets one.
+      const yCount = typeof yo.ticks === "number" ? yo.ticks : (ih - 2 * (yo.inset ?? 0)) / 35;
+      const xCount = (iw - 2 * (xo.inset ?? 0)) / 80;
+      const bars = k.kind.startsWith("bar");
       const fig = Plot.plot({
         document,
         width: k.options.width,
@@ -130,8 +154,9 @@ test(
         marginRight: m.right,
         marginBottom: m.bottom,
         marginLeft: m.left,
-        x: { ...xo, ticks: xCount },
-        y: { ...yo, ticks: yCount },
+        // A band x is explicit for Plot, which otherwise warns about Dates on every case.
+        x: bars ? { ...xo, type: "band" } : xo,
+        y: yo,
         marks: k.plotMarks(k.rows),
       } as never) as unknown as { scale(name: string): Plot.Scale & Record<string, unknown> };
       const px = fig.scale("x");
@@ -160,11 +185,21 @@ test(
           fail("y ticks", layout.y.ticks, theirs);
       }
       // x: band starts, bandwidth and step; or domain, range and linear ticks.
-      if (k.kind.startsWith("bar")) {
+      if (bars) {
+        // Per key, end to end: each drawn bar's x in plot()'s output is Plot's band start.
+        const svg = plot(k.options);
+        const xs = [...svg.matchAll(/<rect x="([^"]+)"/g)].map((mm) => Number(mm[1]));
+        const scaleX = px as unknown as { apply: (v: unknown) => number };
+        const drawn = [...k.rows, ...k.extra].filter((d) => d.y !== null && Number.isFinite(d.y));
+        const want = drawn.map((d) => scaleX.apply(d.x) - m.left);
+        if (xs.length !== want.length || xs.some((x, i) => Math.abs(x - want[i]!) > 0.0051))
+          fail("bar x per key", xs, want);
         const keys = px.domain as (string | number | Date)[];
         const labelsOrder = keys.map((v) => (v instanceof Date ? v.getTime() : v));
         const ourKeys = [
-          ...new Set(k.rows.map((d) => (d.x instanceof Date ? d.x.getTime() : d.x))),
+          ...new Set(
+            [...k.rows, ...k.extra].map((d) => (d.x instanceof Date ? d.x.getTime() : d.x)),
+          ),
         ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
         if (
           !same(

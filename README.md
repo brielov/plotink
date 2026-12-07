@@ -168,7 +168,8 @@ plot({
 
 **Description formatters.** A function `description` receives `f.x(value)` and
 `f.y(value)`: Dates as `Jan 5, 2024` (UTC, in your locale), numbers at two more decimals
-than the y ticks, or compact (`12.3M`) on a log y or when the y labels are compact. A
+than the y ticks, or compact (`12.3M`) on a log y or in the number labels' compact range (fixed labels over
+7 characters that reach 10,000). A
 missing value prints `""`.
 
 ## Development

@@ -36,6 +36,8 @@ describe("Formatters", () => {
     );
     const big = formattersOf({ ...size, marks: [lineY([0, 12_345_678])] });
     expect(big.y(12_345_678)).toBe("12.3M");
+    expect(big.y(-0)).toBe("0");
+    expect(big.y(-1_500_000)).toBe("\u22121.5M");
     // A narrow log domain is compact too, though its labels are short.
     expect(formattersOf({ ...size, marks: [lineY([1, 100])], y: { type: "log" } }).y(12.345)).toBe(
       "12.3",

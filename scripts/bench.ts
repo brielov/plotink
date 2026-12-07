@@ -1,5 +1,5 @@
 /** Render-time workloads. Median of repeated runs after warm-up; results go to docs/perf-log.md. */
-import { areaY, barY, line, lineY, plot } from "../src/index.ts";
+import { areaY, barY, dot, line, lineY, plot } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 
 function series(n: number): number[] {
@@ -31,6 +31,13 @@ const yearRows = daily(365);
 const fifteenRows = daily(5475);
 const large = series(100_000);
 const spark = series(30);
+const band = daily(365).map((r, i) => ({
+  date: r.date,
+  lower: r.sell - 20 - 5 * Math.sin(i / 9),
+  upper: r.sell + 20 + 5 * Math.sin(i / 9),
+  rate: r.sell + 15 * Math.sin(i / 3),
+}));
+const multi = [0, 1, 2].map((k) => series(1825).map((y, x) => ({ x, y: y + k * 40 })));
 const bars = series(500).map((v, i) => ({ i, v: v - 1000 }));
 // Data is generated outside the timing; the timed run builds the marks and renders, as a
 // server does per request.
@@ -67,6 +74,36 @@ const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
       ],
     }),
     1000,
+  ],
+  [
+    "band chart: 4 channels × 365, 720×260 (target < 2 ms)",
+    () => ({
+      width: 720,
+      height: 260,
+      label: "Rate",
+      y: { inset: 6 },
+      marks: [
+        areaY(band, { x: "date", y1: "lower", y2: "upper", fillOpacity: 0.1 }),
+        line(band, { x: "date", y: (r) => (r.lower + r.upper) / 2, strokeDasharray: "2 4" }),
+        line(band, { x: "date", y: "upper", strokeDasharray: "6 3" }),
+        line(band, { x: "date", y: "lower", strokeDasharray: "6 3" }),
+        line(band, { x: "date", y: "rate", curve: "monotone-x" }),
+        dot([band.at(-1)!], { x: "date", y: "rate", glow: true, fill: "currentColor" }),
+      ],
+    }),
+    200,
+  ],
+  [
+    "multi-line: 3 × 1825, 720×260 (target < 2 ms)",
+    () => ({
+      width: 720,
+      height: 260,
+      marks: multi.flatMap((d) => [
+        line(d, { x: "x", y: "y", curve: "monotone-x" }),
+        dot([d.at(-1)!], { x: "x", y: "y", r: 3, fill: "currentColor" }),
+      ]),
+    }),
+    200,
   ],
   [
     "bars: 500 bars, 720×260 (recorded only until M4)",
