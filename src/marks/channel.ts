@@ -1,0 +1,79 @@
+/**
+ * Channel materialization: one pass over a mark's data into typed arrays (architecture
+ * §Channels), with Plot's kind inference and coercion.
+ */
+
+import { fail } from "../errors.ts";
+import type { ChannelData } from "./mark.ts";
+
+/** A field name, or an accessor called with each datum and its index (Plot's channels). */
+export type Channel<T, V> = (keyof T & string) | ((d: T, i: number) => V | null | undefined);
+
+/** Plot's number coercion (`x == null ? NaN : Number(x)`); symbols are missing, not thrown. */
+export function toNumber(v: unknown): number {
+  if (typeof v === "number") return v;
+  return v == null || typeof v === "symbol" ? Number.NaN : Number(v);
+}
+
+/** Reads `data` once into an array, rejecting what is not iterable. */
+export function rows<T>(data: Iterable<T>, mark: string): T[] {
+  if (data == null || typeof (data as Partial<Iterable<T>>)[Symbol.iterator] !== "function") {
+    fail(`${mark} data must be iterable`);
+  }
+  return Array.from(data);
+}
+
+function accessor<T>(channel: Channel<T, unknown>, name: string): (d: T, i: number) => unknown {
+  if (typeof channel === "function") return channel;
+  if (typeof channel === "string")
+    return (d) => (d == null ? undefined : (d as Record<string, unknown>)[channel]);
+  return fail(`${name} must be a field name or a function`);
+}
+
+/** A quantitative channel: Plot's number coercion; Dates give their epoch ms. */
+export function numberChannel<T>(
+  data: readonly T[],
+  channel: Channel<T, unknown>,
+  name: string,
+  scale: "x" | "y",
+): ChannelData {
+  const get = accessor(channel, name);
+  const values = new Float64Array(data.length);
+  for (let i = 0; i < data.length; i++) values[i] = toNumber(get(data[i]!, i));
+  return { scale, kind: "number", values };
+}
+
+/**
+ * A position channel whose kind comes from its first non-nullish value, as Plot infers it:
+ * a Date makes it `time`, a string or boolean `ordinal`, anything else `number`. In a time
+ * channel a later string is missing (deviation: Plot parses ISO strings there, D-M2-3).
+ */
+export function positionChannel<T>(
+  data: readonly T[],
+  channel: Channel<T, unknown>,
+  name: string,
+  scale: "x" | "y",
+): ChannelData {
+  const get = accessor(channel, name);
+  const raw = data.map((d, i) => get(d, i));
+  const first = raw.find((v) => v != null);
+  if (typeof first === "string" || typeof first === "boolean") {
+    const index = new Map<string, number>();
+    const keys: string[] = [];
+    const codes = new Uint32Array(raw.length);
+    raw.forEach((v, i) => {
+      const key = String(v);
+      let code = index.get(key);
+      if (code === undefined) index.set(key, (code = keys.push(key) - 1));
+      codes[i] = code;
+    });
+    return { scale, kind: "ordinal", keyKind: "string", codes, keys };
+  }
+  const time = first instanceof Date;
+  const values = new Float64Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const v = raw[i];
+    values[i] = time && typeof v === "string" ? Number.NaN : toNumber(v);
+  }
+  return { scale, kind: time ? "time" : "number", values };
+}

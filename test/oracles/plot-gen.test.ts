@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import * as d3s from "d3-scale";
 
 import { measure, sans } from "../../src/engine/metrics.ts";
-import { lineY, plot } from "../../src/index.ts";
+import { line, lineY, plot } from "../../src/index.ts";
 import type { PlotOptions, ScaleOptions } from "../../src/index.ts";
 import { resolve } from "../../src/plot/resolve.ts";
 import { LONG_TIMEOUT, budget, domain, magnitude, rng } from "./random.ts";
@@ -121,11 +121,86 @@ test(
       // Layout invariant: a shown y gutter fits its widest label and stays under the cap.
       const layout = resolve(options);
       if (layout && layout.y.labels.length > 0) {
-        const widest = Math.max(...layout.y.labels.map((l) => measure(l, fontSize, sans)));
+        const widest = Math.max(...layout.y.labels.map((l) => measure(l[0]!, fontSize, sans)));
         if (layout.margin.left < widest + 8 || layout.margin.left > 0.4 * options.width) {
           throw new Error(`layout at ${where}: left ${layout.margin.left}, widest ${widest}`);
         }
       }
+    }
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
+
+/** Daily-to-yearly date rows with gaps, invalid Dates and nulls; y from `data`. */
+function timeRows(r: () => number): { d: Date | null; v: number | null }[] {
+  const values = data(r);
+  const start = Date.UTC(1900 + Math.floor(r() * 200), Math.floor(r() * 12), 1);
+  const step = [6e4, 36e5, 864e5, 6048e5, 2592e6, 31536e6][Math.floor(r() * 6)]!;
+  return values.map((v, i) => {
+    const k = r();
+    const d = k < 0.03 ? null : k < 0.05 ? new Date(NaN) : new Date(start + i * step);
+    return { d, v };
+  });
+}
+
+/**
+ * I9 for a time-x line, from d3-scale: drawable iff two consecutive rows have a valid Date
+ * and a y projecting to |py| < 1e9. Returns undefined when the answer depends on the inner
+ * height the layout settles (one or two x label lines), so the case is not judged.
+ */
+function expectTimeDrawable(
+  rows: { d: Date | null; v: number | null }[],
+  o: PlotOptions,
+): boolean | undefined {
+  const ok = rows.map((row) => Number.isFinite(row.d?.getTime() ?? NaN));
+  const values = rows.map((row, i) => (ok[i] ? row.v : null));
+  const answers = [1, 2].map((lines) => {
+    const d = yDomain(values, o.y ?? {});
+    if (d === undefined) return false;
+    const ih = o.height - 16 - (14 + lines * o.font!.size!);
+    const scale = d3s.scaleLinear().domain(d).range([ih, 0]);
+    if (o.y?.nice) scale.nice(o.y.nice === true ? 10 : o.y.nice);
+    const def = (v: number | null) => Number.isFinite(v) && Math.abs(scale(v!)) < 1e9;
+    for (let i = 1; i < values.length; i++) if (def(values[i - 1]!) && def(values[i]!)) return true;
+    return false;
+  });
+  return answers[0] === answers[1] ? answers[0] : undefined;
+}
+
+test(
+  "random time-x line plots never throw, stay well-formed and satisfy I5 and I9",
+  () => {
+    const r = rng(SEED + 1);
+    const cases = budget(500, 50_000);
+    for (let c = 0; c < cases; c++) {
+      const rows = timeRows(r);
+      const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
+      const minHeight = 16 + 4 * fontSize + 16;
+      const options: PlotOptions = {
+        width: 120 + Math.floor(r() * 1480),
+        height: Math.ceil(minHeight + r() * (800 - minHeight)),
+        locale: ["en-US", "es-AR", "de-DE"][Math.floor(r() * 3)],
+        font: { size: fontSize },
+        x: { nice: r() < 0.3 ? true : undefined, grid: r() < 0.2 ? true : undefined },
+        y: { nice: r() < 0.5 ? true : undefined },
+        marks: [line(rows, { x: "d", y: "v" })],
+      };
+      const where = `seed ${SEED + 1} case ${c}: ${JSON.stringify({ ...options, marks: rows })}`;
+      let svg: string;
+      try {
+        svg = plot(options);
+      } catch (e) {
+        throw new Error(`threw at ${where}: ${String(e)}`);
+      }
+      if (svg !== "") {
+        assertWellFormed(svg);
+        if (I5.test(svg)) throw new Error(`I5 at ${where}: ${svg}`);
+        if (!/class="chart-line" d="M[^"]*L/.test(svg))
+          throw new Error(`frame without a line at ${where}`);
+      }
+      const want = expectTimeDrawable(rows, options);
+      if (want !== undefined && (svg !== "") !== want) throw new Error(`I9 at ${where}`);
     }
     expect(true).toBe(true);
   },

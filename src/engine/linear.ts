@@ -118,6 +118,7 @@ export function nice(domain: readonly [number, number], count = 10): [number, nu
 export function linearScale(
   domain: readonly [number, number],
   range: readonly [number, number],
+  type: "linear" | "utc" = "linear",
 ): Scale {
   let d0 = domain[0];
   let d1 = domain[1];
@@ -131,7 +132,7 @@ export function linearScale(
   const span = d1 - d0;
   const constant = Number.isNaN(span) ? Number.NaN : 0.5;
   return {
-    type: "linear",
+    type,
     bandwidth: 0,
     project(src, dst) {
       for (let i = 0; i < src.length; i++) {

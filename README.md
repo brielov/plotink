@@ -3,8 +3,8 @@
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
 d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-> Status: early development (milestone 1 of 6). Only `plot` with `lineY` and linear
-> scales exists so far. The API below is what works today.
+> Status: early development (milestone 2 of 6). `plot` with `line` and `lineY`, linear
+> and UTC time scales. The API below is what works today.
 
 Not published to npm. Once tagged, install from GitHub pinned to a tag:
 
@@ -15,7 +15,15 @@ bun add github:brielov/charts-svg#<tag>
 ## Usage
 
 ```ts
-import { lineY, plot } from "charts-svg";
+import { line, lineY, plot } from "charts-svg";
+
+const history = [{ date: new Date("2024-01-01T00:00Z"), sell: 1012 } /* … */];
+const prices = plot({
+  width: 720,
+  height: 260,
+  label: "Daily sell price",
+  marks: [line(history, { x: "date", y: "sell" })],
+});
 
 const svg = plot({
   width: 720,
@@ -50,10 +58,34 @@ const svg = plot({
 | `margin` | `{ top, right, bottom, left }` floors. |
 | `className`, `id` | Extra root class; prefix for def ids. |
 
-Scale options (`x`, `y`): `domain` (`[min, max]`), `nice` (`true` or a tick count),
-`zero`, `ticks` (count hint), `tickFormat(value, index, defaultLabel)`, `axis`, `grid`.
-Defaults follow Observable Plot: the domain is the data's extent, there is no `nice`, and
-the grid is on for y and off for x.
+Scale options (`x`, `y`): `type` (`"linear"` or `"utc"`; time scales are x only so far),
+`domain` (`[min, max]`, numbers or Dates), `nice` (`true` or a tick count), `zero`,
+`ticks` (a count hint, or an explicit array of numbers or Dates), `tickFormat(value, index,
+defaultLabel)`, `axis`, `grid`. Defaults follow Observable Plot: the domain is the data's
+extent, there is no `nice`, and the grid is on for y and off for x.
+
+- **Scale type** is inferred as in Plot: an explicit `type`, then a Date `domain`, then
+  `"utc"` if any x channel holds Dates, else `"linear"`. Numbers on a utc scale are epoch
+  milliseconds. Strings (and booleans) are categorical, which arrives with band scales
+  (milestone 3); until then they throw "a band scale is not supported yet". Pass Dates, not
+  date strings: unlike Plot, a string channel on an explicit utc scale is an error.
+- **Time ticks and labels** are d3's UTC ticks with Plot's labels, rendered by `Intl` in
+  your `locale`: `Jan`, `Feb`… with the year on a second line at the first tick and where
+  it changes; days with the month; hours with the date. Unlike Plot, minute ticks put the
+  date (not AM/PM) on the second line, and years before 1 print as `-000400`, `0000`.
+- **Number labels** use d3's precision with a real minus sign (−) and no −0; when they
+  would be wider than 7 characters and reach 10,000, they switch to compact notation
+  (`1.5M`) with as few decimals as keep every label exact.
+- **Explicit `ticks` arrays** must be finite numbers or valid Dates (else `RangeError`);
+  values outside the domain are dropped and the rest shown in order (Plot keeps them all).
+- **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
+  (`"Jan\n2024"` for a two-line label). Return `"\n"` to make two lines.
+
+### `line(data, { x, y, ...style })`
+
+A line through each datum's `(x, y)`, in data order. `x` and `y` are field names or
+functions `(d, i) => value`; `data` is read once. x may be numbers or Dates; y is
+coerced like `lineY`. Missing values (null, undefined, NaN, invalid Dates) break the line.
 
 ### `lineY(values, style?)`
 

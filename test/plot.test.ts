@@ -115,7 +115,7 @@ describe("plot output", () => {
 describe("layout", () => {
   test("the y gutter fits the widest label", () => {
     const r = resolve(goal)!;
-    const widest = Math.max(...r.y.labels.map((l) => measure(l, 12.5, sans)));
+    const widest = Math.max(...r.y.labels.map((l) => measure(l[0]!, 12.5, sans)));
     expect(r.margin.left).toBe(widest + 8);
     expect(r.margin.bottom).toBe(12.5 + 14);
     expect(r.innerWidth).toBe(720 - r.margin.left - 16);
@@ -216,9 +216,10 @@ describe("I1: determinism", () => {
 describe("option coverage", () => {
   const unsupported: [string, Partial<PlotOptions>][] = [
     ["a function description", { description: () => "x" }],
-    ["x.type", { x: { type: "utc" } }],
+    ["x.type log", { x: { type: "log" } }],
     ["y.type", { y: { type: "log" } }],
-    ["ticks as an array", { y: { ticks: [1, 2] } }],
+    ["a utc y scale", { y: { type: "utc" } }],
+    ["a Date y domain", { y: { domain: [new Date(0), new Date(1)] } }],
     ["stretch", { stretch: true }],
     ["y.inset", { y: { inset: 4 } }],
     ["x.padding", { x: { padding: 0.1 } }],
