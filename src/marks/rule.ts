@@ -5,7 +5,7 @@
 
 import { defined } from "../engine/scale.ts";
 import { escapeAttr, num } from "../svg/write.ts";
-import { checkIterable, positionChannel } from "./channel.ts";
+import { checkIterable, numericValues, positionChannel } from "./channel.ts";
 import { checkStroke, classAttr, nonScaling, strokeAttrs } from "./mark.ts";
 import type { Mark, RenderContext, StrokeStyle } from "./mark.ts";
 
@@ -17,7 +17,7 @@ function rule(kind: "ruleX" | "ruleY", data: Iterable<unknown>, options: RuleOpt
   const scale = kind === "ruleX" ? "x" : "y";
   const values = Array.from(data);
   const c = positionChannel(values, (v: unknown) => v, `${kind} values`, scale);
-  const vs = c.kind === "ordinal" ? new Float64Array(values.length).fill(Number.NaN) : c.values;
+  const vs = numericValues(c);
   const paint =
     ` stroke="${escapeAttr(options.stroke ?? "currentColor")}" stroke-width="${options.strokeWidth ?? 1}"` +
     strokeAttrs(options);

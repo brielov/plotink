@@ -88,21 +88,22 @@ export function positionChannel<T>(
   return { scale, kind: kind ?? "number", values };
 }
 
+/** Plot's shorthand accessors: no x is the index; no y, on data of numbers, is the value. */
+export const index = (_: unknown, i: number): number => i;
+export const identity = (v: unknown): number => v as number;
+
+/**
+ * A position channel's values for a continuous mark. An ordinal channel reads as all
+ * missing: plot reports it (D19 on the resolved scale), so it never draws.
+ */
+export function numericValues(c: ChannelData): Float64Array {
+  return c.kind === "ordinal" ? new Float64Array(c.codes.length).fill(Number.NaN) : c.values;
+}
+
 /** The code of a missing key: no key table entry, never interned (plan §Data layout). */
 export const MISSING = 0xffffffff;
 
 type KeyKind = "string" | "number" | "time";
-
-/** A key of `kind`, or undefined when `v` is missing or of another kind. */
-function keyOf(v: unknown, kind: KeyKind): string | number | undefined {
-  if (kind === "string") {
-    return typeof v === "string" || typeof v === "boolean" ? String(v) : undefined;
-  }
-  if (kind === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
-  if (!(v instanceof Date)) return undefined;
-  const t = clip(v.getTime());
-  return Number.isNaN(t) ? undefined : t;
-}
 
 /** The key kind of a value, or undefined for a missing one. */
 function kindOf(v: unknown): KeyKind | undefined {
@@ -129,10 +130,12 @@ function ordinalFrom<T>(
   let kind: KeyKind | undefined;
   for (let i = start; i < data.length; i++) {
     const v = get(data[i]!, i);
-    kind ??= kindOf(v);
-    if (kind === undefined) continue;
-    const key = keyOf(v, kind);
-    if (key === undefined) continue;
+    const k = kindOf(v);
+    if (k === undefined) continue;
+    kind ??= k;
+    if (k !== kind) continue;
+    const key =
+      k === "string" ? String(v) : k === "number" ? (v as number) : clip((v as Date).getTime());
     let code = index.get(key);
     if (code === undefined) index.set(key, (code = keys.push(key) - 1));
     codes[i] = code;

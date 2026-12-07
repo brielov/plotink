@@ -8,7 +8,7 @@
 import { defined } from "../engine/scale.ts";
 import { badNumber, fail } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
-import { numberChannel, positionChannel, rows } from "./channel.ts";
+import { identity, index, numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { Channel } from "./channel.ts";
 import { glowMask } from "./defs.ts";
 import { checkFill, classAttr, hasRun, noneish, strokeAttrs } from "./mark.ts";
@@ -31,10 +31,9 @@ export function dot<T>(data: Iterable<T>, options: DotOptions<T>): Mark {
   const r = options.r ?? 3;
   if (typeof r !== "number" || !(r >= 0 && r < Infinity))
     badNumber("r must be a finite number ≥ 0");
-  const x = positionChannel(d, options.x ?? ((_: T, i: number) => i), "dot x", "x");
-  const y = numberChannel(d, options.y ?? ((v: T) => v as number), "dot y", "y");
-  // An ordinal x is reported by plot (D19 on the resolved scale); it never draws here.
-  const xs = x.kind === "ordinal" ? new Float64Array(d.length).fill(Number.NaN) : x.values;
+  const x = positionChannel(d, options.x ?? index, "dot x", "x");
+  const y = numberChannel(d, options.y ?? identity, "dot y", "y");
+  const xs = numericValues(x);
   const filled = !noneish(options.fill);
   const fill = escapeAttr(options.fill ?? "none");
   const stroke = escapeAttr(options.stroke ?? (filled ? "none" : "currentColor"));

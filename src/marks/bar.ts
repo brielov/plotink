@@ -7,7 +7,7 @@
 import { defined } from "../engine/scale.ts";
 import { fail } from "../errors.ts";
 import { num } from "../svg/write.ts";
-import { MISSING, numberChannel, ordinalChannel, rows } from "./channel.ts";
+import { MISSING, identity, index, numberChannel, ordinalChannel, rows } from "./channel.ts";
 import type { Channel } from "./channel.ts";
 import { checkFill, classAttr, fillAttrs, nonScaling, zeroLine } from "./mark.ts";
 import type { FillStyle, Mark, RenderContext } from "./mark.ts";
@@ -21,9 +21,8 @@ export function barY<T>(data: Iterable<T>, options: BarOptions<T> = {}): Mark {
   const d = rows(data, "barY");
   if (typeof options !== "object" || options === null) fail("barY options must be an object");
   checkFill(options);
-  // Plot's shorthand: data of numbers with no y is y = the value; no x is the index.
-  const x = ordinalChannel(d, options.x ?? ((_: T, i: number) => i), "barY x", "x");
-  const y = numberChannel(d, options.y ?? ((v: T) => v as number), "barY y", "y");
+  const x = ordinalChannel(d, options.x ?? index, "barY x", "x");
+  const y = numberChannel(d, options.y ?? identity, "barY y", "y");
   const codes = x.codes;
   const ys = y.values;
   let drawable = false;

@@ -8,7 +8,7 @@ import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
 import { fail } from "../errors.ts";
 import { escapeAttr } from "../svg/write.ts";
-import { numberChannel, positionChannel, rows } from "./channel.ts";
+import { numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { NumberChannel } from "./channel.ts";
 import type { Channel } from "./channel.ts";
 import { checkCurve, checkStroke, classAttr, hasRun, nonScaling, strokeAttrs } from "./mark.ts";
@@ -31,14 +31,13 @@ export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options
   const stroke = escapeAttr(options.stroke ?? "currentColor");
   const extra = strokeAttrs(options);
   const cls = classAttr("chart-line", options.className);
-  const xs = x.kind === "ordinal" ? undefined : x.values;
+  const xs = numericValues(x);
   return {
     kind,
-    drawable: xs !== undefined && hasRun([xs, y.values], 2, Number.isFinite),
+    drawable: hasRun([xs, y.values], 2, Number.isFinite),
     minRun: 2,
     channels: { x, y },
     render(ctx: RenderContext): string {
-      if (xs === undefined) return "";
       const px = new Float64Array(xs.length);
       const py = new Float64Array(xs.length);
       ctx.x.project(xs, px);
