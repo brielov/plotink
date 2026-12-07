@@ -47,14 +47,18 @@ function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.N
   );
 }
 
-/** A cached `Intl.DateTimeFormat` in UTC for an already resolved locale. */
+/**
+ * A cached `Intl.DateTimeFormat` in UTC for an already resolved locale. Always Gregorian:
+ * the ticks sit on Gregorian days, months and years, so a locale whose default calendar is
+ * another (fa-IR, ar-SA) keeps its digits and names but not its year and month boundaries.
+ */
 export function dateFormat(
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat {
   return cached(
     `d|${locale}|${JSON.stringify(options)}`,
-    () => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }),
+    () => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC", calendar: "gregory" }),
   );
 }
 

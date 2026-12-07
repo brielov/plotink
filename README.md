@@ -60,7 +60,7 @@ const svg = plot({
 | `label` | Accessible name (`role="img"`); without it the chart is `aria-hidden`. |
 | `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). With a `label` and no `description`, a default is written (below). |
 | `x`, `y` | Scale options, below. |
-| `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. |
+| `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. Dates are always Gregorian, in the locale's words and digits. |
 | `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
 | `margin` | `{ top, right, bottom, left }` floors. |
 | `stretch` | For sparklines: margins 0, no axes or grid, `preserveAspectRatio="none"` and strokes that keep their width as the chart stretches to its box. `dot` is not allowed. |

@@ -16,6 +16,7 @@ import {
 import { ticks } from "../src/engine/linear.ts";
 import { measure, mono, sans } from "../src/engine/metrics.ts";
 import { timeLabels } from "../src/engine/time-format.ts";
+import { line, plot } from "../src/index.ts";
 import { LONG_TIMEOUT, budget, domain, rng } from "./oracles/random.ts";
 
 describe("precisionFixed", () => {
@@ -199,4 +200,42 @@ test("irregular time ticks fall back to isoformat, its year signed past 9999", (
   expect(timeLabels([Date.UTC(9999, 5, 1, 0, 0, 0, 7), Date.UTC(10000, 0, 3, 5)], "en-US")).toEqual(
     [["9999-06-01T00:00:00.007Z"], ["+010000-01-03T05:00Z"]],
   );
+});
+
+describe("time labels in locales whose default calendar is not Gregorian", () => {
+  const texts = (svg: string) =>
+    [...(svg.match(/chart-axis-x[\s\S]*?<\/g>/)?.[0] ?? "").matchAll(/>([^<]+)</g)].map(
+      (m) => m[1]!,
+    );
+  const gregory = (locale: string, o: Intl.DateTimeFormatOptions, t: number) =>
+    new Intl.DateTimeFormat(locale, { ...o, timeZone: "UTC", calendar: "gregory" }).format(t);
+
+  for (const locale of ["fa-IR", "ar-SA", "th-TH", "he-IL", "ja-JP-u-ca-japanese"]) {
+    test(`${locale}: each year and month label names its tick's Gregorian year or month`, () => {
+      const years = [
+        { d: new Date(Date.UTC(2020, 0, 1)), v: 1 },
+        { d: new Date(Date.UTC(2025, 0, 1)), v: 2 },
+      ];
+      const ys = texts(
+        plot({ width: 800, height: 320, locale, marks: [line(years, { x: "d", y: "v" })] }),
+      );
+      expect(ys).toEqual(
+        [2020, 2021, 2022, 2023, 2024, 2025].map((y) =>
+          gregory(locale, { year: "numeric" }, Date.UTC(y, 0, 1)),
+        ),
+      );
+      const months = [
+        { d: new Date(Date.UTC(2021, 0, 1)), v: 1 },
+        { d: new Date(Date.UTC(2021, 5, 1)), v: 2 },
+      ];
+      const ms = texts(
+        plot({ width: 800, height: 320, locale, marks: [line(months, { x: "d", y: "v" })] }),
+      );
+      const want = [0, 1, 2, 3, 4, 5].map((m) =>
+        gregory(locale, { month: "short" }, Date.UTC(2021, m, 1)),
+      );
+      // The first label carries the year as a second line.
+      expect(ms.filter((t) => want.includes(t))).toEqual(want);
+    });
+  }
 });
