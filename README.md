@@ -3,8 +3,9 @@
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
 d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-> Status: early development (milestone 3 of 6). `plot` with `line`, `lineY`, `areaY`,
-> `barY`, `dot`, `ruleX` and `ruleY`; linear, UTC time, log and band scales. The API below
+> Status: early development (milestone 4 of 6). `plot` with `line`, `lineY`, `areaY`,
+> `barY`, `dot`, `ruleX` and `ruleY`; linear, UTC time, log and band scales; large series
+> thinned to the chart's width. The API below
 > is what works today.
 
 Not published to npm. Once tagged, install from GitHub pinned to a tag:
@@ -41,8 +42,8 @@ const svg = plot({
 - When nothing can be drawn (no data, a single point, all values missing), `plot()`
   returns `""`, so you can skip the figure. Bad options throw errors starting
   `charts-svg: `. Bad values in your data (null, NaN, wrong types) are gaps and never
-  throw; what throws is a channel whose kind a mark cannot draw (strings or booleans on
-  `line`, `areaY`, `dot` or rules, see Scale type), since that is a bug in the call, not
+  throw; what throws is a channel whose kind a mark cannot draw (a string or boolean x on
+  `line`, `areaY`, `dot` or rules, see Scale type; y values are read as numbers), since that is a bug in the call, not
   in the data.
 - Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
   text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
@@ -75,8 +76,9 @@ can give throws a `RangeError`, whatever the data.
 
 - **Scale type** is inferred as in Plot: an explicit `type`, then `"band"` when a `barY`
   is on x, then a Date `domain`, then `"utc"` if any x channel holds Dates, else
-  `"linear"`. Numbers on a utc scale are epoch milliseconds. Strings (and booleans) are
-  categorical: they draw as `barY` keys; on other marks they throw "not supported yet".
+  `"linear"`. Numbers on a utc scale are epoch milliseconds. Strings (and booleans) on x are
+  categorical: they draw as `barY` keys; on other marks they throw "not supported yet". On
+  y they are read as numbers: `"3"` draws, any other string is a gap.
   Pass Dates, not date strings (`new Date("2024-01-01")` when reading a CSV). Also errors:
   a string channel on an explicit utc scale, a `line`, `areaY`, `dot` or rule on a band
   x (with a `barY` beside it, say), and an explicit band `domain` that mixes strings,
@@ -195,12 +197,13 @@ than the y ticks, or compact (`12.3M`) on a log y or in the number labels' compa
 7 characters that reach 10,000). A
 missing value prints `""`.
 
-**Large series.** `line`, `lineY` and `areaY` with more than two points per unit of width
-are thinned before they are written: within each column one unit wide, the path keeps the
+**Large series.** `line`, `lineY` and `areaY` with more than two points per unit of the
+plot's inner width (`width` less the margins) are thinned before they are written: within each column one unit wide, the path keeps the
 first and last point and every edge's lowest and highest, so peaks, dips and gaps survive
 and the SVG grows with the chart's width, not the data (a 50,000-point walk at 720 wide writes
-about 2,500 vertices). The line looks the same; a dense, noisy area fill renders slightly
-more solid, because its hairline tips become whole vertices. Thinning follows x order:
+about 2,500 vertices). The line looks the same. A dense, noisy area fill renders more solid:
+its hairline tips, nearly invisible unthinned, become whole vertices, so one-sample spikes
+show as full-height slivers. Thinning follows x order:
 unsorted x is drawn as given, so sort your data if x is not already ordered. Points closer
 than a unit apart but separated by gaps are all kept. A column is one unit of `width`: under
 `stretch`, set `width` near the displayed width, or a chart shown much wider shows less
@@ -210,7 +213,7 @@ so they still add to the path.
 ## Development
 
 ```sh
-bun run gate            # typecheck, lint, tests, size
+bun run gate            # typecheck, lint, tests, size ceiling, bench --check (speed targets, vertex bounds)
 bun run gallery         # writes gallery/index.html (add --serve to serve it; PORT=…)
 bun run bench           # render-time workloads
 CHARTS_SVG_LONG=1 bun test   # oracle tests at their long budgets

@@ -187,3 +187,9 @@ describe("areaY in plot", () => {
     expect(plot({ ...size, marks: [areaY([1, null, 3], {})] })).toBe("");
   });
 });
+
+test("areaY without options names the fix", () => {
+  expect(() => areaY([1, 2, 3], undefined as never)).toThrow(
+    /^charts-svg: areaY options must be an object \(\{\} for the defaults\)$/,
+  );
+});

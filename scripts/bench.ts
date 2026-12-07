@@ -238,7 +238,13 @@ function outputProblems(w: Workload): string[] {
   return problems;
 }
 
-const check = process.argv.includes("--check");
+const flags = process.argv.slice(2);
+const unknown = flags.filter((f) => f !== "--check");
+if (unknown.length > 0) {
+  console.error(`usage: bun scripts/bench.ts [--check] (unknown: ${unknown.join(" ")})`);
+  process.exit(2);
+}
+const check = flags.includes("--check");
 let failed = false;
 for (const w of workloads) {
   const once = () => median(() => plot(w.options()), w.runs, Math.ceil(w.runs / 10));
