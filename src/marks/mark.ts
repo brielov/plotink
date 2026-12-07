@@ -4,6 +4,7 @@
  */
 
 import type { Scale } from "../engine/scale.ts";
+import { checkFinite, unsupported } from "../errors.ts";
 import { escapeAttr } from "../svg/write.ts";
 
 export interface Mark {
@@ -73,21 +74,12 @@ export interface StrokeStyle {
   className?: string;
 }
 
-function finite(name: string, v: number | undefined): number | undefined {
-  if (v !== undefined && !Number.isFinite(v)) {
-    throw new TypeError(`charts-svg: ${name} must be a finite number`);
-  }
-  return v;
-}
-
 /** Validates numeric style options up front, so bad options throw at mark creation. */
 export function checkStroke(style: StrokeStyle): void {
   for (const k of ["fill", "fillOpacity"]) {
-    if (k in style) throw new TypeError(`charts-svg: ${k} on a line is not supported yet`);
+    if (k in style) unsupported(`${k} on a line`);
   }
-  finite("strokeWidth", style.strokeWidth);
-  finite("strokeOpacity", style.strokeOpacity);
-  finite("opacity", style.opacity);
+  for (const k of ["strokeWidth", "strokeOpacity", "opacity"] as const) checkFinite(k, style[k]);
 }
 
 /**

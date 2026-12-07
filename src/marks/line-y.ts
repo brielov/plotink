@@ -4,6 +4,7 @@
  */
 
 import { defined } from "../engine/scale.ts";
+import { unsupported } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
 import { checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
 import type { Mark, RenderContext, StrokeStyle } from "./mark.ts";
@@ -41,7 +42,7 @@ function linearPath(px: Float64Array, py: Float64Array): string {
 export function lineY(values: Iterable<number | null | undefined>, options: LineStyle = {}): Mark {
   checkStroke(options);
   if (options.curve !== undefined && options.curve !== "linear") {
-    throw new TypeError(`charts-svg: curve "${options.curve}" is not supported yet`);
+    unsupported(`curve "${options.curve}"`);
   }
   const y = Float64Array.from(values, toNumber);
   const x = new Float64Array(y.length);

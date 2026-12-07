@@ -9,6 +9,7 @@ import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
 import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
+import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
 import { hasRun } from "../marks/mark.ts";
 import type { Mark } from "../marks/mark.ts";
 
@@ -81,27 +82,16 @@ const ID = /^[A-Za-z][\w-]*$/;
 const LABEL_GAP = 8;
 const GUTTER_CAP = 0.4;
 
-function fail(message: string): never {
-  throw new TypeError(`charts-svg: ${message}`);
-}
-
-function unsupported(option: string): never {
-  fail(`${option} is not supported yet`);
-}
-
-function positive(name: string, v: unknown): number {
+function positive(name: string, v: unknown): void {
   if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) {
-    throw new RangeError(`charts-svg: ${name} must be a finite number > 0`);
+    badNumber(`${name} must be a finite number > 0`);
   }
-  return v;
 }
 
 function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
   if (o.type !== undefined && o.type !== "linear") unsupported(`${axis}.type "${o.type}"`);
   if (Array.isArray(o.ticks)) unsupported(`${axis}.ticks as an array`);
-  if (o.ticks !== undefined && (typeof o.ticks !== "number" || !Number.isFinite(o.ticks))) {
-    fail(`${axis}.ticks must be a finite number`);
-  }
+  checkFinite(`${axis}.ticks`, o.ticks);
   for (const k of ["inset", "padding", "paddingInner", "paddingOuter"] as const) {
     if (o[k] !== undefined) unsupported(`${axis}.${k}`);
   }
@@ -110,7 +100,7 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
     const ok = d.length === 2 && d.every((v) => typeof v === "number" && Number.isFinite(v));
     if (!ok) fail(`${axis}.domain must be two finite numbers`);
   }
-  if (typeof o.nice === "number" && !Number.isFinite(o.nice)) fail(`${axis}.nice must be finite`);
+  if (typeof o.nice === "number") checkFinite(`${axis}.nice`, o.nice);
 }
 
 function validate(o: PlotOptions): void {
@@ -118,9 +108,8 @@ function validate(o: PlotOptions): void {
   positive("height", o.height);
   if (o.font?.size !== undefined) positive("font.size", o.font.size);
   for (const [k, v] of Object.entries(o.margin ?? {})) {
-    if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) {
-      throw new RangeError(`charts-svg: margin.${k} must be a finite number ≥ 0`);
-    }
+    checkFinite(`margin.${k}`, v);
+    if (v !== undefined && v < 0) badNumber(`margin.${k} must be ≥ 0`);
   }
   if (o.id !== undefined && !ID.test(o.id)) fail(`id must match ${String(ID)}`);
   if (typeof o.description === "function") unsupported("a function description");
@@ -218,7 +207,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const minLeft = m.left ?? 0;
   const innerHeight = height - top - bottom;
   if (innerHeight <= 0 || width - minLeft - right <= 0) {
-    throw new RangeError("charts-svg: width, height, margin and font.size leave no inner plot");
+    badNumber("width, height, margin and font.size leave no inner plot");
   }
 
   // y first: its ticks depend only on the inner height.

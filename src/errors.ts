@@ -1,0 +1,23 @@
+/** Programmer errors: every error a caller can cause is built here, prefixed `charts-svg: `. */
+
+/** A wrong kind or shape of option. */
+export function fail(message: string): never {
+  throw new TypeError(`charts-svg: ${message}`);
+}
+
+/** An option a later milestone implements (D-M1-3: never draw a wrong chart quietly). */
+export function unsupported(option: string): never {
+  fail(`${option} is not supported yet`);
+}
+
+/** A number out of range: non-finite, or outside its bounds. */
+export function badNumber(message: string): never {
+  throw new RangeError(`charts-svg: ${message}`);
+}
+
+/** Throws unless `v` is undefined or a finite number. */
+export function checkFinite(name: string, v: unknown): void {
+  if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) {
+    badNumber(`${name} must be a finite number`);
+  }
+}

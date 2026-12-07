@@ -253,6 +253,14 @@ describe("option coverage", () => {
     });
   }
 
+  test("bad numbers are RangeErrors; wrong kinds are TypeErrors", () => {
+    expect(() => plot({ ...goal, y: { ticks: Infinity } })).toThrow(RangeError);
+    expect(() => plot({ ...goal, margin: { left: -1 } })).toThrow(RangeError);
+    expect(() => plot({ ...goal, width: 0 })).toThrow(RangeError);
+    expect(() => plot({ ...goal, y: { domain: [new Date(0), new Date(1)] } })).toThrow(TypeError);
+    expect(() => plot({ ...goal, id: "1" })).toThrow(TypeError);
+  });
+
   test("explicit domain, nice and zero apply", () => {
     expect(resolve({ ...goal, y: { domain: [0, 3000] } })!.y.domain).toEqual([0, 3000]);
     expect(resolve({ ...goal, y: { nice: true } })!.y.domain).toEqual([900, 1450]);

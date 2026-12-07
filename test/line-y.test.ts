@@ -93,7 +93,7 @@ describe("lineY", () => {
   });
 
   test("rejects invalid options", () => {
-    expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(TypeError);
+    expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(RangeError);
     expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("charts-svg: opacity");
     expect(() => lineY([1, 2], { curve: "monotone-x" })).toThrow("not supported yet");
     expect(() => lineY([1, 2], { fill: "red" } as never)).toThrow("not supported yet");
