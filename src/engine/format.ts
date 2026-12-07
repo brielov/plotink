@@ -1,13 +1,15 @@
 /**
  * Tick label formatting. Precision follows d3-scale's `tickFormat` for a linear scale:
- * `precisionFixed(tickStep(d0, d1, count))`; the digits come from `Intl.NumberFormat`.
+ * `precisionFixed(tickStep(d0, d1, count))`; the digits come from `Intl`. Negative labels
+ * use U+2212 and −0 prints as 0, as in d3-format (D16).
  */
 
 import { tickStep } from "./linear.ts";
 
 const DEFAULT_LOCALE = "en-US";
 const CACHE_LIMIT = 64;
-const cache = new Map<string, Intl.NumberFormat>();
+const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+const MINUS = String.fromCharCode(0x2212);
 
 /**
  * The locale to format in: the given one if the runtime supports it, else en-US (D18).
@@ -23,18 +25,58 @@ export function resolveLocale(locale: string | undefined): string {
   }
 }
 
-function formatter(locale: string, digits: number): Intl.NumberFormat {
-  const key = `${locale}|${digits}`;
-  let f = cache.get(key);
+/**
+ * A cached Intl formatter. Construction costs ~72 µs for a DateTimeFormat (M2 spike), so
+ * formatters are kept; the bound evicts the oldest entry, since locales may be request data.
+ */
+function cached<F extends Intl.NumberFormat | Intl.DateTimeFormat>(key: string, make: () => F): F {
+  let f = cache.get(key) as F | undefined;
   if (f === undefined) {
-    if (cache.size >= CACHE_LIMIT) cache.clear();
-    f = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
+    if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    f = make();
     cache.set(key, f);
   }
   return f;
+}
+
+/** A cached `Intl.NumberFormat` for an already resolved locale. */
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  return cached(
+    `n|${locale}|${JSON.stringify(options)}`,
+    () => new Intl.NumberFormat(locale, options),
+  );
+}
+
+/** A cached `Intl.DateTimeFormat` in UTC for an already resolved locale. */
+export function dateFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  return cached(
+    `d|${locale}|${JSON.stringify(options)}`,
+    () => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }),
+  );
+}
+
+function fixed(locale: string, digits: number): Intl.NumberFormat {
+  return numberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: "negative",
+  });
+}
+
+function compact(locale: string, min: number, max: number): Intl.NumberFormat {
+  return numberFormat(locale, {
+    notation: "compact",
+    minimumFractionDigits: min,
+    maximumFractionDigits: max,
+    signDisplay: "negative",
+  });
+}
+
+function minus(label: string): string {
+  return label.replace("-", MINUS);
 }
 
 /** d3-format's exponent of |x| in scientific notation, or NaN for 0 and non-finite x. */
@@ -55,7 +97,7 @@ export function precisionFixed(step: number): number {
 
 /**
  * Returns a formatter for the ticks of the linear domain [d0, d1] at `count`, matching
- * d3's `scale.tickFormat(count)` in precision. `locale` must come from `resolveLocale`.
+ * d3's `scale.tickFormat(count)`. `locale` must come from `resolveLocale`.
  */
 export function linearTickFormat(
   d0: number,
@@ -63,8 +105,36 @@ export function linearTickFormat(
   count: number,
   locale: string,
 ): (value: number) => string {
-  const f = formatter(locale, precisionFixed(tickStep(d0, d1, count)));
-  return (value) => f.format(value);
+  const f = fixed(locale, precisionFixed(tickStep(d0, d1, count)));
+  return (value) => minus(f.format(value));
+}
+
+/**
+ * Labels for number ticks: d3's fixed labels, or compact ones when the widest fixed label
+ * is over 7 characters and max |tick| ≥ 1e4 (D13). Compact labels use the fewest fraction
+ * digits d ≤ 3 at which every tick is exact in its compact unit and the labels are distinct
+ * (D-M2-5). If no d works, the fixed labels stay.
+ */
+export function numberLabels(
+  ticks: readonly number[],
+  d0: number,
+  d1: number,
+  count: number,
+  locale: string,
+): string[] {
+  const format = linearTickFormat(d0, d1, count, locale);
+  const labels = ticks.map(format);
+  const widest = Math.max(0, ...labels.map((l) => l.length));
+  const largest = Math.max(0, ...ticks.map(Math.abs));
+  if (widest <= 7 || largest < 1e4) return labels;
+  const full = compact(locale, 0, 6);
+  for (let d = 0; d <= 3; d++) {
+    const short = compact(locale, 0, d);
+    const exact = ticks.every((t) => short.format(t) === full.format(t));
+    const out = exact ? ticks.map((t) => minus(compact(locale, d, d).format(t))) : [];
+    if (exact && new Set(out).size === out.length) return out;
+  }
+  return labels;
 }
 
 /** Number of cached formatters; exported for the cache-bound test. */

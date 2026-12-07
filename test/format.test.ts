@@ -6,7 +6,9 @@ import * as d3s from "d3-scale";
 
 import {
   cacheSize,
+  dateFormat,
   linearTickFormat,
+  numberLabels,
   precisionFixed,
   resolveLocale,
 } from "../src/engine/format.ts";
@@ -35,7 +37,7 @@ describe("precisionFixed", () => {
 });
 
 describe("linearTickFormat", () => {
-  test("labels ticks like d3's tickFormat(count, ',f') in en-US", () => {
+  test("V6: labels ticks exactly like d3's tickFormat(count) in en-US, U+2212 included", () => {
     const r = rng(0xfa);
     for (let c = 0; c < budget(500, 20_000); c++) {
       const [d0, d1] = domain(r);
@@ -45,13 +47,15 @@ describe("linearTickFormat", () => {
       if (Math.abs(d0) > 1e20 || Math.abs(d1) > 1e20) continue;
       // d3-format clamps fixed precision at 20; we clamp at Intl's 100.
       if (precisionFixed(d3a.tickStep(d0, d1, count)) > 20) continue;
-      const ref = d3s.scaleLinear().domain([d0, d1]).tickFormat(count, ",f");
-      const ours = linearTickFormat(d0, d1, count, "en-US");
-      for (const t of ticks(d0, d1, count)) {
-        const want = ref(t).replace("−", "-");
-        if (ours(t) !== want)
-          throw new Error(`[${d0}, ${d1}] ${count} tick ${t}: ${ours(t)} vs ${want}`);
-      }
+      const ref = d3s.scaleLinear().domain([d0, d1]).tickFormat(count);
+      const ts = ticks(d0, d1, count);
+      const ours = numberLabels(ts, d0, d1, count, "en-US");
+      const compact = ours.some((l) => /[KMBT]$/.test(l));
+      ts.forEach((t, i) => {
+        if (compact) return; // D13's compact range is covered by goldens
+        if (ours[i] !== ref(t))
+          throw new Error(`[${d0}, ${d1}] ${count} tick ${t}: ${ours[i]} vs ${ref(t)}`);
+      });
     }
     expect(true).toBe(true);
   });
@@ -72,9 +76,67 @@ describe("linearTickFormat", () => {
     expect(resolveLocale("es-AR")).toBe("es-AR");
     expect(resolveLocale("qaa")).toBe("en-US");
   });
-  test("keeps at most 64 cached formatters", () => {
+  test("keeps at most 64 cached formatters, evicting the oldest", () => {
     for (let p = 0; p < 101; p++) linearTickFormat(0, Math.pow(10, -p), 1, "en-US");
-    expect(cacheSize()).toBeLessThanOrEqual(64);
+    expect(cacheSize()).toBe(64);
+    const f = dateFormat("en-US", { year: "numeric" });
+    expect(dateFormat("en-US", { year: "numeric" })).toBe(f);
+    for (let p = 0; p < 63; p++) linearTickFormat(0, Math.pow(10, -p - 1), 1, "de-DE");
+    expect(dateFormat("en-US", { year: "numeric" })).toBe(f); // the newest survives
+    for (let p = 0; p < 64; p++) linearTickFormat(0, Math.pow(10, -p - 1), 1, "es-AR");
+    expect(dateFormat("en-US", { year: "numeric" })).not.toBe(f); // the oldest goes
+  });
+});
+
+describe("numberLabels", () => {
+  const M = String.fromCharCode(0x2212);
+  const NB = String.fromCharCode(0xa0);
+  test("D16: negatives use U+2212 and -0 prints as 0", () => {
+    expect(numberLabels([-1, -0.5, 0, 0.5], -1, 0.5, 3, "en-US")).toEqual([
+      `${M}1.0`,
+      `${M}0.5`,
+      "0.0",
+      "0.5",
+    ]);
+    expect(numberLabels([-0, -0], -1, 1, 2, "de-DE")).toEqual(["0", "0"]);
+    expect(numberLabels([-1500], -2000, 0, 2, "es-AR")).toEqual([`${M}1.500`]);
+  });
+  test("D13: compact labels are exact, with the fewest fraction digits", () => {
+    expect(numberLabels([5e5, 1e6, 1.5e6], 4e5, 1.6e6, 5, "en-US")).toEqual([
+      "500.0K",
+      "1.0M",
+      "1.5M",
+    ]);
+    expect(numberLabels([1e6, 2e6, 3e6], 1e6, 3e6, 2, "en-US")).toEqual(["1M", "2M", "3M"]);
+    expect(numberLabels([1e6, 1.5e6], 1e6, 1.5e6, 1, "es-AR")).toEqual([`1,0${NB}M`, `1,5${NB}M`]);
+    expect(numberLabels([-2e7, 0, 2e7], -2e7, 2e7, 3, "en-US")).toEqual([`${M}20M`, "0", "20M"]);
+    expect(numberLabels([1.2345e9, 1.2346e9], 1.2345e9, 1.2346e9, 1, "en-US")).toEqual([
+      "1,234,500,000",
+      "1,234,600,000",
+    ]); // no d ≤ 3 is exact: fixed labels stay
+  });
+  test("D13: the thresholds are > 7 characters and max |tick| ≥ 1e4, digits up to 3", () => {
+    // 8 characters with the minus sign: compact.
+    expect(numberLabels([-100000, 0], -100000, 0, 1, "en-US")).toEqual([`${M}100K`, "0"]);
+    // 7 characters: fixed.
+    expect(numberLabels([0, 100000], 0, 100000, 1, "en-US")).toEqual(["0", "100,000"]);
+    // Precision 1 makes "10,000.0" (8 characters) at max 1.5e4: compact.
+    expect(numberLabels([10000, 15000], 0, 1, 10, "en-US")).toEqual(["10K", "15K"]);
+    // A step far below the unit: exact at 6 digits but all equal, so fixed labels stay.
+    expect(numberLabels([1e9, 1e9 + 200, 1e9 + 400], 1e9, 1e9 + 400, 2, "en-US")).toEqual([
+      "1,000,000,000",
+      "1,000,000,200",
+      "1,000,000,400",
+    ]);
+    // Three fraction digits are needed and allowed.
+    expect(numberLabels([1.235e6, 1.236e6], 1.235e6, 1.236e6, 1, "en-US")).toEqual([
+      "1.235M",
+      "1.236M",
+    ]);
+  });
+  test("D13: short labels and small magnitudes stay fixed", () => {
+    expect(numberLabels([0, 5000, 10000], 0, 10000, 2, "en-US")).toEqual(["0", "5,000", "10,000"]);
+    expect(numberLabels([0.001, 0.002], 0.001, 0.002, 1, "en-US")).toEqual(["0.001", "0.002"]);
   });
 });
 

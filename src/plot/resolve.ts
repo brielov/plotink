@@ -3,7 +3,7 @@
  * markup is written. Internal; tests import it to check layout directly.
  */
 
-import { linearTickFormat, resolveLocale } from "../engine/format.ts";
+import { numberLabels, resolveLocale } from "../engine/format.ts";
 import { linearScale, nice as niceDomain, ticks as linearTicks } from "../engine/linear.ts";
 import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
@@ -189,11 +189,8 @@ function labelsFor(
   count: number,
   locale: string,
 ): string[] {
-  const format = linearTickFormat(d[0], d[1], count, locale);
-  return ticks.map((t, i) => {
-    const label = format(t);
-    return o.tickFormat ? String(o.tickFormat(t, i, label)) : label;
-  });
+  const labels = numberLabels(ticks, d[0], d[1], count, locale);
+  return o.tickFormat ? ticks.map((t, i) => String(o.tickFormat!(t, i, labels[i]!))) : labels;
 }
 
 /**
