@@ -244,6 +244,11 @@ describe("option coverage", () => {
     ["domain of dates", { y: { domain: [new Date(0), new Date(1)] } }],
     ["domain of three", { y: { domain: [0, 1, 2] } }],
     ["invalid id", { id: "1abc" }],
+    ["label not a string", { label: 5 as never }],
+    ["className not a string", { className: {} as never }],
+    ["description of a number", { description: 5 as never }],
+    ["marks not an array", { marks: {} as never }],
+    ["a mark that is not one", { marks: [{}] as never }],
     ["ticks Infinity", { y: { ticks: Infinity } }],
     ["x.ticks -Infinity", { x: { ticks: -Infinity } }],
   ];
@@ -252,6 +257,10 @@ describe("option coverage", () => {
       expect(() => plot({ ...goal, ...o })).toThrow(/^charts-svg: /);
     });
   }
+
+  test("missing options are a programmer error", () => {
+    expect(() => plot(undefined as never)).toThrow(/^charts-svg: plot options must be an object$/);
+  });
 
   test("bad numbers are RangeErrors; wrong kinds are TypeErrors", () => {
     expect(() => plot({ ...goal, y: { ticks: Infinity } })).toThrow(RangeError);

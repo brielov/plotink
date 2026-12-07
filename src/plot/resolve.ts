@@ -104,6 +104,19 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
 }
 
 function validate(o: PlotOptions): void {
+  if (typeof o !== "object" || o === null) fail("plot options must be an object");
+  for (const k of ["label", "className", "id"] as const) {
+    if (o[k] !== undefined && typeof o[k] !== "string") fail(`${k} must be a string`);
+  }
+  if (!["undefined", "string", "boolean", "function"].includes(typeof o.description)) {
+    fail("description must be a string, false or a function");
+  }
+  if (!Array.isArray(o.marks)) fail("marks must be an array");
+  o.marks.forEach((m, i) => {
+    if (typeof m !== "object" || m === null || typeof m.render !== "function" || !m.channels) {
+      fail(`marks[${i}] is not a mark`);
+    }
+  });
   positive("width", o.width);
   positive("height", o.height);
   if (o.font?.size !== undefined) positive("font.size", o.font.size);
@@ -116,7 +129,6 @@ function validate(o: PlotOptions): void {
   if (o.stretch) unsupported("stretch");
   checkScaleOptions("x", o.x ?? {});
   checkScaleOptions("y", o.y ?? {});
-  if (!Array.isArray(o.marks)) fail("marks must be an array");
 }
 
 /** The finite extent of every number channel bound to `scale`, or undefined if none. */

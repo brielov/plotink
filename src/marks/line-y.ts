@@ -4,7 +4,7 @@
  */
 
 import { defined } from "../engine/scale.ts";
-import { unsupported } from "../errors.ts";
+import { fail, unsupported } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
 import { checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
 import type { Mark, RenderContext, StrokeStyle } from "./mark.ts";
@@ -13,8 +13,10 @@ export interface LineStyle extends StrokeStyle {
   curve?: "linear" | "monotone-x" | "step-after";
 }
 
+/** Plot's number coercion (`x == null ? NaN : Number(x)`); symbols are missing, not thrown. */
 function toNumber(v: unknown): number {
-  return typeof v === "number" ? v : Number.NaN;
+  if (typeof v === "number") return v;
+  return v == null || typeof v === "symbol" ? Number.NaN : Number(v);
 }
 
 /**
@@ -40,6 +42,12 @@ function linearPath(px: Float64Array, py: Float64Array): string {
 }
 
 export function lineY(values: Iterable<number | null | undefined>, options: LineStyle = {}): Mark {
+  if (
+    values == null ||
+    typeof (values as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
+  ) {
+    fail("lineY values must be iterable");
+  }
   checkStroke(options);
   if (options.curve !== undefined && options.curve !== "linear") {
     unsupported(`curve "${options.curve}"`);

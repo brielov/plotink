@@ -92,6 +92,18 @@ describe("lineY", () => {
     parseXml(`<svg>${styled}</svg>`);
   });
 
+  test("coerces values like Plot: Number(x), with null, undefined and symbols missing", () => {
+    const m = lineY(["1", "2", 3n, null, undefined, Symbol("s"), "x"] as never);
+    const y = m.channels.y!;
+    expect(y.kind === "number" && [...y.values]).toEqual([1, 2, 3, NaN, NaN, NaN, NaN]);
+  });
+
+  test("rejects values that are not iterable", () => {
+    for (const bad of [undefined, null, 5, {}]) {
+      expect(() => lineY(bad as never)).toThrow(/^charts-svg: lineY values must be iterable$/);
+    }
+  });
+
   test("rejects invalid options", () => {
     expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(RangeError);
     expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("charts-svg: opacity");
