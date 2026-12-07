@@ -252,28 +252,56 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   drawn series' labels (or `Series n`, by input position) with their last values.
 - `bars` emphasizes the last bar and adds a zero line when a value is negative.
 
-## Figure: responsive, stylesheet, standalone
+## Responsive
 
 ```ts
-import { lineChart, responsive, standalone, stylesheet } from "charts-svg";
+import { lineChart, responsive } from "charts-svg";
 
+const opts = { label: "Sell price", x: "date", y: "sell" } as const;
 const html = responsive((size) => lineChart(history, { ...opts, ...size }));
-// <style>${stylesheet}</style> once per page; then inline `html`.
-const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
 ```
 
-- `responsive(render, sizes?)` renders at each size (default 360×240, 560×280, 800×320)
-  and shows exactly one, the widest whose width is at most 1.25 × the container's width, so
-  text is never drawn below 0.8 or above 1.25 of its size. Adjacent widths may differ by at
-  most 1.5625×. Without container-query support every size shows. Custom sizes carry their
-  own small `<style>`; the defaults need `stylesheet`.
-- `stylesheet` sizes charts to their container and sets colour tokens for light and dark
-  (`prefers-color-scheme`): `--chart-text`, `--chart-grid`, `--chart-zero`,
-  `--chart-surface` (the page background, used by glow dots), and `--chart-font`. Set any
-  of them on an ancestor to override. Charts take the container's text colour unless you set
-  `--chart-color`.
-- `standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
-  `viewBox`, and the CSS, for a `.svg` file, an `<img>` or an `image/svg+xml` response.
+`responsive(render, sizes?)` calls `render` at each size (default 360×240, 560×280,
+800×320) and wraps the results in one `<div>`; container queries show exactly one: the
+widest whose width is at most 1.25 × the container's width, so text is drawn at 0.8–1.25 of
+its size from 288 px up (narrower containers shrink the smallest). Custom `sizes` ascend,
+with adjacent widths at most 1.5625× apart, and carry their own small `<style>`; the
+defaults need `stylesheet`. Without container-query support every size shows. `render`
+must agree with itself: all `""` gives `""`, some `""` throws (pass arrays, not one-shot
+iterables, to presets inside it).
+
+## Theming
+
+Add `stylesheet` once per page (`<style>${stylesheet}</style>`). It sizes charts to their
+container (`width: 100%`; stretch charts fill their box's height) and sets colour tokens
+for light and dark (`prefers-color-scheme`):
+
+| Token | Paints | Default light / dark |
+|---|---|---|
+| `--chart-text` | tick labels | `#57606a` / `#9198a1` |
+| `--chart-grid` | grid lines | `#d0d7de` / `#30363d` |
+| `--chart-zero` | the zero line | `#848d97` / `#6e7681` |
+| `--chart-surface` | glow-dot centres (your page background) | `#ffffff` / `#121212` |
+| `--chart-font` | tick font family | `system-ui, sans-serif` |
+| `--chart-color` | marks drawn in `currentColor` | unset: the container's text colour |
+
+Set any token on an ancestor (`.card { --chart-grid: #eee }`); the defaults have zero
+specificity, so yours win. Leave `--chart-color` unset to colour charts per row through CSS
+`color`.
+
+## Standalone
+
+```ts
+import { lineChart, standalone } from "charts-svg";
+
+const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
+// Serve as image/svg+xml, or save as .svg and use in <img src>.
+```
+
+`standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
+`viewBox`, and the CSS in a `<style>`, so the file renders on its own, light and dark,
+without the host page's CSS. Inside an `<img>`, `prefers-color-scheme` is the browser's,
+not the host page's. `standalone("")` is `""`.
 
 ## Development
 

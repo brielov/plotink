@@ -6,7 +6,19 @@
  * vertices per path (k = 4 per line; an area writes both edges: 8 with one, 12 with two), g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
  * never fires fails.
  */
-import { areaY, barY, dot, line, lineY, plot } from "../src/index.ts";
+import {
+  areaY,
+  barY,
+  bars as barsPreset,
+  dot,
+  line,
+  lineChart,
+  lineY,
+  multiLineChart,
+  plot,
+  responsive,
+  sparkline,
+} from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 
 function series(n: number): number[] {
@@ -64,7 +76,9 @@ const at =
   });
 interface Workload {
   name: string;
-  options: () => PlotOptions;
+  /** The plot() call timed; or `render`, a whole render (a preset or a figure). */
+  options?: () => PlotOptions;
+  render?: () => string;
   runs: number;
   /** Median target in ms, checked by `--check`. */
   target?: number;
@@ -76,7 +90,44 @@ interface Workload {
   empty?: true;
 }
 
+const preset = { width: 720, height: 260, label: "Sell price", x: "date", y: "sell" } as const;
+const series3 = multi.map((data, k) => ({ data, label: `S${k}` }));
+
 const workloads: Workload[] = [
+  {
+    name: "preset lineChart: 365 Date rows, 720×260",
+    render: () => lineChart(yearRows, preset),
+    runs: 200,
+    target: 2,
+  },
+  {
+    name: "preset responsive(lineChart): 365 Date rows, default sizes",
+    render: () => responsive((size) => lineChart(yearRows, { ...preset, ...size })),
+    runs: 100,
+    target: 3,
+  },
+  {
+    name: "preset sparkline: 30 values",
+    render: () => sparkline(spark, { label: "Spark" }),
+    runs: 1000,
+    target: 0.1,
+  },
+  {
+    name: "preset bars: 30 values",
+    render: () =>
+      barsPreset(
+        spark.map((v) => v - 1000),
+        { label: "Bars" },
+      ),
+    runs: 1000,
+    target: 0.1,
+  },
+  {
+    name: "preset multiLineChart: 3 × 1825, 720×260",
+    render: () => multiLineChart(series3, { width: 720, height: 260, label: "Rates", suffix: "%" }),
+    runs: 200,
+    target: 2,
+  },
   { name: "typical: 365 points, 720×260", options: at(() => [lineY(year)]), runs: 200 },
   {
     name: "typical utc: 365 Date rows, 720×260",
@@ -218,16 +269,18 @@ function gaps(values: readonly number[]): number {
   return g;
 }
 
+/** The timed render of a workload. */
+const draw = (w: Workload): string => (w.render ? w.render() : plot(w.options!()));
+
 /** Problems with a workload's output, or none. */
 function outputProblems(w: Workload): string[] {
-  const options = w.options();
-  const svg = plot(options);
+  const svg = draw(w);
   const paths = [...svg.matchAll(/class="chart-(?:line|area)" d="([^"]*)"/g)].map((m) => m[1]!);
   if (w.empty) return svg === "" ? [] : ['expected "" (nothing drawable)'];
   const problems: string[] = [];
   if (!/<path [^>]*d="[^"]+"|<rect /.test(svg)) problems.push("nothing drawn");
   if (w.thins) {
-    const bound = (w.perRun ?? 4) * (Math.ceil(options.width) + 1 + gaps(w.thins));
+    const bound = (w.perRun ?? 4) * (Math.ceil(w.options!().width) + 1 + gaps(w.thins));
     for (const d of paths) {
       if (/[^MLZ\d.,\s-]/.test(d)) problems.push("a curved path: its vertices are not counted");
       const vertices = (d.match(/[ML]/g) ?? []).length;
@@ -247,11 +300,11 @@ if (unknown.length > 0) {
 const check = flags.includes("--check");
 let failed = false;
 for (const w of workloads) {
-  const once = () => median(() => plot(w.options()), w.runs, Math.ceil(w.runs / 10));
+  const once = () => median(() => draw(w), w.runs, Math.ceil(w.runs / 10));
   let ms = once();
   for (let attempt = 1; check && w.target !== undefined && ms >= w.target && attempt < 3; attempt++)
     ms = once();
-  const bytes = plot(w.options()).length;
+  const bytes = draw(w).length;
   const target = w.target === undefined ? "" : ` (target < ${w.target} ms)`;
   console.log(`${w.name}: ${ms.toFixed(3)} ms median${target}, ${bytes} B output`);
   if (!check) continue;
