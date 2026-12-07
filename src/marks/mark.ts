@@ -77,8 +77,21 @@ export interface StrokeStyle {
   className?: string;
 }
 
+/** Style options that are written as text: strings only, so an attribute is never built from a number or null. */
+const TEXT_STYLES = ["stroke", "fill", "strokeDasharray", "className"] as const;
+
+/** A mark's options: an object whose text style options are strings. */
+function checkStyleObject(style: unknown, kind: string): void {
+  if (typeof style !== "object" || style === null) fail(`${kind} options must be an object`);
+  for (const k of TEXT_STYLES) {
+    const v = (style as Record<string, unknown>)[k];
+    if (v !== undefined && typeof v !== "string") fail(`${kind} ${k} must be a string`);
+  }
+}
+
 /** Validates numeric style options up front, so bad options throw at mark creation. */
 export function checkStroke(style: StrokeStyle, kind: string): void {
+  checkStyleObject(style, kind);
   for (const k of ["fill", "fillOpacity"]) {
     if (k in style) unsupported(`${k} on ${kind}`);
   }
@@ -111,8 +124,9 @@ export interface FillStyle extends StrokeStyle {
   fillOpacity?: number;
 }
 
-/** Validates a filled mark's numeric style options. */
-export function checkFill(style: FillStyle): void {
+/** Validates a filled mark's style options. */
+export function checkFill(style: FillStyle, kind: string): void {
+  checkStyleObject(style, kind);
   for (const k of ["strokeWidth", "strokeOpacity", "opacity", "fillOpacity"] as const) {
     checkFinite(k, style[k]);
   }

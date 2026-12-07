@@ -1,0 +1,204 @@
+/**
+ * The error contract (architecture §Errors): whatever a caller passes as options, plot and
+ * the marks return a string or throw a `charts-svg: ` TypeError or RangeError, never a raw
+ * engine error or an internal one. Hostile values per option: wrong types, nullish, NaN,
+ * ±Infinity, huge finite numbers and sparse arrays (whose holes `forEach` would skip).
+ */
+
+import { expect, test } from "bun:test";
+
+import { areaY, barY, dot, line, lineY, plot, ruleX, ruleY, sans } from "../src/index.ts";
+import type { Mark } from "../src/index.ts";
+
+/** `v` with a hole at index `at`: a slot that is absent, not undefined. */
+function holed(v: readonly unknown[], at: number): unknown[] {
+  const a: unknown[] = [];
+  a.length = v.length + 1; // every slot a hole until written
+  v.forEach((x, i) => {
+    a[i < at ? i : i + 1] = x;
+  });
+  return a;
+}
+/** `v` with a leading and with a trailing hole. */
+const hole = (...v: unknown[]): unknown[][] => [holed(v, 0), holed(v, v.length)];
+const SCALARS: unknown[] = [
+  null,
+  Number.NaN,
+  Infinity,
+  -Infinity,
+  -1,
+  0,
+  1e307,
+  -1e307,
+  "x",
+  "",
+  true,
+  {},
+  [],
+  () => 1,
+  Symbol("s"),
+];
+const ARRAYS: unknown[] = [
+  ...hole(1, 2),
+  ...hole("a", "b"),
+  [null, 1],
+  [Number.NaN, 1],
+  [1e307, -1e307],
+  [new Date(Number.NaN), new Date(0)],
+];
+const HOSTILE = [...SCALARS, ...ARRAYS];
+
+const broken: string[] = [];
+
+/** Runs `f`: a string result, or a prefixed TypeError/RangeError that is not internal. */
+function holds(what: string, f: () => unknown): void {
+  let r: unknown;
+  try {
+    r = f();
+  } catch (e) {
+    const ok =
+      (e instanceof TypeError || e instanceof RangeError) &&
+      e.message.startsWith("charts-svg: ") &&
+      !e.message.includes("internal error");
+    if (!ok) broken.push(`${what}: ${(e as Error).constructor.name} ${(e as Error).message}`);
+    return;
+  }
+  if (typeof r !== "string" && (typeof r !== "object" || r === null)) {
+    broken.push(`${what}: returned ${typeof r}`);
+  }
+}
+
+/** Every broken case, one per line (deduplicated), so one run shows them all. */
+function report(): void {
+  const all = [...new Set(broken.splice(0))];
+  expect(all.join("\n")).toBe("");
+}
+
+const rows = [
+  { x: 1, y: 2 },
+  { x: 2, y: 5 },
+  { x: 3, y: 3 },
+];
+const draw = (m: Mark, o: object = {}) => plot({ width: 360, height: 200, marks: [m], ...o });
+
+const MARK_OPTIONS = [
+  "stroke",
+  "fill",
+  "strokeDasharray",
+  "className",
+  "strokeWidth",
+  "strokeOpacity",
+  "opacity",
+  "fillOpacity",
+  "curve",
+  "r",
+  "glow",
+  "baseline",
+  "fade",
+];
+const MARKS: [string, (o: unknown) => Mark][] = [
+  ["line", (o) => line(rows, { x: "x", y: "y", ...(o as object) })],
+  ["lineY", (o) => lineY([1, 2, 3], o as never)],
+  ["areaY", (o) => areaY(rows, { x: "x", y: "y", ...(o as object) })],
+  ["dot", (o) => dot(rows, { x: "x", y: "y", ...(o as object) })],
+  ["barY", (o) => barY(rows, { x: "x", y: "y", ...(o as object) })],
+  ["ruleX", (o) => ruleX([1, 2], o as never)],
+  ["ruleY", (o) => ruleY([1, 2], o as never)],
+];
+
+test("every mark: hostile options objects and option values", () => {
+  for (const [name, make] of MARKS) {
+    for (const o of SCALARS) holds(`${name}(…, ${String(o)})`, () => draw(make(o)));
+    for (const k of MARK_OPTIONS) {
+      for (const v of HOSTILE) holds(`${name} ${k}: ${String(v)}`, () => draw(make({ [k]: v })));
+    }
+  }
+  report();
+});
+
+const PLOT_OPTIONS = [
+  "width",
+  "height",
+  "label",
+  "description",
+  "locale",
+  "stretch",
+  "className",
+  "id",
+  "font",
+  "margin",
+  "x",
+  "y",
+  "marks",
+];
+const SCALE_OPTIONS = [
+  "type",
+  "domain",
+  "nice",
+  "zero",
+  "inset",
+  "padding",
+  "paddingInner",
+  "paddingOuter",
+  "ticks",
+  "tickFormat",
+  "axis",
+  "grid",
+];
+
+test("plot: hostile top-level, font, margin and scale options", () => {
+  const marks = [line(rows, { x: "x", y: "y" })];
+  const bars = [barY(rows, { x: "x", y: "y" })];
+  for (const v of HOSTILE) {
+    for (const k of PLOT_OPTIONS)
+      holds(`plot ${k}: ${String(v)}`, () =>
+        plot({ width: 360, height: 200, marks, [k]: v } as never),
+      );
+    for (const k of ["size", "metrics"])
+      holds(`font.${k}: ${String(v)}`, () =>
+        plot({ width: 360, height: 200, marks, font: { [k]: v } } as never),
+      );
+    for (const k of ["top", "right", "bottom", "left"])
+      holds(`margin.${k}: ${String(v)}`, () =>
+        plot({ width: 360, height: 200, marks, margin: { [k]: v } } as never),
+      );
+    for (const axis of ["x", "y"]) {
+      for (const k of SCALE_OPTIONS) {
+        for (const m of [marks, bars])
+          holds(`${axis}.${k}: ${String(v)}`, () =>
+            plot({ width: 360, height: 200, marks: m, [axis]: { [k]: v } } as never),
+          );
+      }
+    }
+  }
+  for (const v of SCALARS) holds(`plot(${String(v)})`, () => plot(v as never));
+  report();
+});
+
+test("font.metrics: a sparse or short width table is refused", () => {
+  const marks = [lineY([1, 5, 3, 8])];
+  const widths = holed([...sans.widths].slice(0, 16).concat([...sans.widths].slice(17)), 16);
+  expect(1 in widths && !(16 in widths) && widths.length === sans.widths.length).toBe(true);
+  expect(() =>
+    plot({ width: 360, height: 240, font: { metrics: { widths, fallback: 0.6 } as never }, marks }),
+  ).toThrow("charts-svg: font.metrics");
+});
+
+test("sizes past what can be drawn are a RangeError, and end quickly", () => {
+  const t = performance.now();
+  for (const k of ["width", "height"]) {
+    expect(() => plot({ width: 360, height: 200, [k]: 1e8, marks: [lineY([1, 2, 3])] })).toThrow(
+      RangeError,
+    );
+  }
+  expect(() =>
+    plot({ width: 360, height: 200, x: { ticks: 1e8 }, marks: [lineY([1, 2, 3])] }),
+  ).toThrow(RangeError);
+  expect(() =>
+    plot({ width: 360, height: 200, font: { size: 1e307 }, marks: [lineY([1, 2])] }),
+  ).toThrow(RangeError);
+  expect(() => dot(rows, { x: "x", y: "y", r: 1e307 })).toThrow(RangeError);
+  expect(performance.now() - t).toBeLessThan(500);
+  // The bounds themselves still draw.
+  expect(plot({ width: 1e6, height: 200, marks: [lineY([1, 2, 3])] })).toContain("<path");
+});

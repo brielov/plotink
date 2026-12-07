@@ -73,7 +73,8 @@ count hint, or an explicit array), `tickFormat(value, index, defaultLabel)`, `ax
 on a band x also `padding`, `paddingInner` (0–1) and `paddingOuter` (≥ 0), default 0.1.
 Defaults follow Observable Plot: the domain is the data's extent, there is no `nice`, and
 the grid is on for y and off for x. An inset at least half the smallest plot the options
-can give throws a `RangeError`, whatever the data.
+can give throws a `RangeError`, whatever the data. Sizes (`width`, `height`, `font.size`,
+a dot's `r`) go up to 1e6 px and a `ticks` count up to 1e4; past that, a `RangeError`.
 
 - **Scale type** is inferred as in Plot: an explicit `type`, then `"band"` when a `barY`
   is on x, then a Date `domain`, then `"utc"` if any x channel holds Dates, else
@@ -243,8 +244,9 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   `color` is the fill and stroke (default `currentColor`; leaving it out and passing
   `"currentColor"` draw the same); `lineChart` takes `log: true`.
 - `lineChart` draws an area to the bottom, a smooth line and a glowing dot on the **last
-  present point**: the last row whose y is a finite number (> 0 on `log`) and whose x is a
-  valid Date or finite number, read through your `x`/`y` at that row's index. With only one
+  present point**: the last point the line itself draws, i.e. the last row whose y is a
+  finite number (> 0 on `log`) and whose x the line reads as present (a Date series reads
+  a string x as missing; a number series coerces `"3"` to 3). With only one
   such point there is no line or area, but the dot still draws: `lineChart` returns `""`
   only when no point is present.
 - `multiLineChart` takes `{ data: { x, y }[], color?, label? }` series and draws one line

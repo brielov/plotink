@@ -37,7 +37,7 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
   const d = rows(data, "areaY");
   if (typeof options !== "object" || options === null)
     fail("areaY options must be an object ({} for the defaults)");
-  checkFill(options);
+  checkFill(options, "areaY");
   checkBoolean("fade", options.fade);
   const curve = checkCurve(options.curve);
   const baseline = options.baseline ?? "zero";

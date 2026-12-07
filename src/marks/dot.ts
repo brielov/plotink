@@ -6,7 +6,7 @@
  */
 
 import { defined } from "../engine/scale.ts";
-import { badNumber, checkBoolean, fail } from "../errors.ts";
+import { MAX_SIZE, badNumber, checkBoolean, fail } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
 import { identity, index, numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { Channel } from "./channel.ts";
@@ -28,10 +28,11 @@ export function dot<T>(data: Iterable<T>, options: DotOptions<T>): Mark {
   const d = rows(data, "dot");
   if (typeof options !== "object" || options === null) fail("dot options must be an object");
   checkBoolean("glow", options.glow);
-  checkFill(options);
+  checkFill(options, "dot");
   const r = options.r ?? 3;
-  if (typeof r !== "number" || !(r >= 0 && r < Infinity))
-    badNumber("r must be a finite number ≥ 0");
+  // Bounded: a radius past the coordinate range draws nothing anyway, and 3 × r must stay finite.
+  if (typeof r !== "number" || !(r >= 0 && r <= MAX_SIZE))
+    badNumber(`r must be a number in [0, ${MAX_SIZE}]`);
   const x = positionChannel(d, options.x ?? index, "dot x", "x");
   const y = numberChannel(d, options.y ?? identity, "dot y", "y");
   const xs = numericValues(x);

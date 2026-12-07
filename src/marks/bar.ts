@@ -20,7 +20,7 @@ export interface BarOptions<T> extends FillStyle {
 export function barY<T>(data: Iterable<T>, options: BarOptions<T> = {}): Mark {
   const d = rows(data, "barY");
   if (typeof options !== "object" || options === null) fail("barY options must be an object");
-  checkFill(options);
+  checkFill(options, "barY");
   const x = ordinalChannel(d, options.x ?? index, "barY x", "x");
   const y = numberChannel(d, options.y ?? identity, "barY y", "y");
   const codes = x.codes;

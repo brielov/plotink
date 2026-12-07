@@ -1,5 +1,11 @@
 /** Programmer errors: every error a caller can cause is built here, prefixed `charts-svg: `. */
 
+/** The largest size-like option (px): width, height, font size, dot radius. */
+export const MAX_SIZE = 1e6;
+
+/** The most ticks an axis may be asked for. */
+export const MAX_TICKS = 1e4;
+
 /** A wrong kind or shape of option. */
 export function fail(message: string): never {
   throw new TypeError(`charts-svg: ${message}`);

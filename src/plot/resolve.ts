@@ -14,7 +14,15 @@ import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
-import { badNumber, checkBoolean, checkFinite, fail, unsupported } from "../errors.ts";
+import {
+  MAX_SIZE,
+  MAX_TICKS,
+  badNumber,
+  checkBoolean,
+  checkFinite,
+  fail,
+  unsupported,
+} from "../errors.ts";
 import { MISSING } from "../marks/channel.ts";
 import { hasRun } from "../marks/mark.ts";
 import type { Mark } from "../marks/mark.ts";
@@ -118,10 +126,16 @@ const ID = /^[A-Za-z][\w-]*$/;
 const LABEL_GAP = 8;
 const GUTTER_CAP = 0.4;
 
+/** A size in (0, MAX_SIZE]: past that nothing can be drawn (the 1e9 coordinate limit). */
 function positive(name: string, v: unknown): void {
-  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) {
-    badNumber(`${name} must be a finite number > 0`);
+  if (typeof v !== "number" || !(v > 0 && v <= MAX_SIZE)) {
+    badNumber(`${name} must be a number in (0, ${MAX_SIZE}]`);
   }
+}
+
+/** Each element of `list`, holes included as undefined (`forEach` and `some` skip them). */
+function each<V>(list: readonly V[], f: (v: V | undefined, i: number) => void): void {
+  for (let i = 0; i < list.length; i++) f(list[i], i);
 }
 
 function isDate(v: unknown): v is Date {
@@ -138,11 +152,15 @@ function finiteValue(name: string, v: unknown): number {
 
 function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
   const allowed = axis === "x" ? ["linear", "utc", "log", "band"] : ["linear", "log"];
+  if (o.type !== undefined && typeof o.type !== "string") fail(`${axis}.type must be a string`);
   if (o.type !== undefined && !allowed.includes(o.type)) unsupported(`${axis}.type "${o.type}"`);
   checkFinite(`${axis}.ticks`, Array.isArray(o.ticks) ? undefined : o.ticks);
+  if (typeof o.ticks === "number" && !(o.ticks >= 0 && o.ticks <= MAX_TICKS)) {
+    badNumber(`${axis}.ticks must be a count in [0, ${MAX_TICKS}] or an array`);
+  }
   // Band ticks may be string keys; anywhere else a string tick is never inside the domain.
   if (Array.isArray(o.ticks)) {
-    o.ticks.forEach((t) => {
+    each(o.ticks, (t) => {
       if (axis === "y" || typeof t !== "string") finiteValue(`${axis}.ticks`, t);
     });
   }
@@ -158,6 +176,7 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
     badNumber(`${axis}.paddingOuter must be ≥ 0`);
   }
   const d = o.domain;
+  if (d !== undefined && !Array.isArray(d)) fail(`${axis}.domain must be an array`);
   // A band domain is a list of keys; whether a list is allowed depends on the resolved type.
   const list =
     axis === "x" &&
@@ -165,12 +184,12 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
     (o.type === "band" || d.length !== 2 || d.some((v) => typeof v === "string"));
   if (list) {
     if (o.type !== undefined && o.type !== "band") fail(`${axis}.domain must be a pair`);
-    d.forEach((v) => {
+    each(d, (v) => {
       if (typeof v !== "string") finiteValue(`${axis}.domain`, v);
     });
   } else if (d !== undefined) {
     if (d.length !== 2) fail(`${axis}.domain must be a pair`);
-    d.forEach((v) => finiteValue(`${axis}.domain`, v));
+    each(d, (v) => finiteValue(`${axis}.domain`, v));
     if (isDate(d[0]) !== isDate(d[1])) fail(`${axis}.domain must not mix numbers and Dates`);
     if (axis === "y" && isDate(d[0])) unsupported("a utc y scale");
     if (o.type === "log" && isDate(d[0])) fail(`${axis}.domain of a log scale must be numbers`);
@@ -196,7 +215,7 @@ function validate(o: PlotOptions): void {
     fail("description must be a string, false or a function");
   }
   if (!Array.isArray(o.marks)) fail("marks must be an array");
-  o.marks.forEach((m, i) => {
+  each(o.marks, (m, i) => {
     if (typeof m !== "object" || m === null || typeof m.render !== "function" || !m.channels) {
       fail(`marks[${i}] is not a mark`);
     }
@@ -350,7 +369,10 @@ function checkMetrics(t: FontMetrics): void {
   const ok =
     (Array.isArray(w) || w instanceof Float32Array || w instanceof Float64Array) &&
     w.length >= 224 &&
-    Array.prototype.every.call(w, (v: unknown) => typeof v === "number" && v >= 0 && v < Infinity);
+    // An index loop: `every` skips holes, and a sparse table would measure NaN.
+    Array.from(w as ArrayLike<unknown>).every(
+      (v) => typeof v === "number" && v >= 0 && v < Infinity,
+    );
   const fallback = (t as Partial<FontMetrics> | null)?.fallback;
   if (!ok || typeof fallback !== "number" || !(fallback >= 0 && fallback < Infinity)) {
     fail(
