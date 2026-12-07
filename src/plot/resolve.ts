@@ -681,6 +681,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     hint: number,
     lines: number,
     ok: (ticks: readonly number[], labels: Labels) => boolean,
+    hopeless?: (count: number) => boolean,
   ): { ticks: number[]; labels: Labels } {
     const bk = type === "band" ? band : undefined;
     let count = countOf(o, hint);
@@ -694,13 +695,17 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         ? labelsFor(o, type, d, all, count, locale, lines, bk)
         : undefined;
     const at = once && new Map(all.map((t, i) => [t, once[i]!]));
+    const thinned = Array.isArray(o.ticks) || bk !== undefined;
     for (let round = 0; ; round++) {
-      const labels = at
-        ? ticks.map((t) => at.get(t)!)
-        : labelsFor(o, type, d, ticks, count, locale, lines, bk);
-      // Never a single label: under two, the axis shows none (degrade rule).
-      if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
-      const thinned = Array.isArray(o.ticks) || bk !== undefined;
+      // A round `hopeless` rules out fails `ok` whatever its labels: skip formatting them.
+      // The next k depends only on the count, so the rounds that follow are the same.
+      if (!(thinned && hopeless?.(ticks.length))) {
+        const labels = at
+          ? ticks.map((t) => at.get(t)!)
+          : labelsFor(o, type, d, ticks, count, locale, lines, bk);
+        // Never a single label: under two, the axis shows none (degrade rule).
+        if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
+      }
       // Counts give up after 20 rounds; every-k-th thinning starts from every value (n can be
       // thousands) and runs until it fits or under 2 labels are left: each round shrinks.
       if ((round === 20 && !thinned) || ticks.length <= 2) return { ticks, labels: [] };
@@ -794,7 +799,20 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       return true;
     };
     const xFit = ex
-      ? fit(xo, xType, xDomain, (innerWidth - 2 * insetX) / 80, lines, lines > 0 ? xOk : () => true)
+      ? fit(
+          xo,
+          xType,
+          xDomain,
+          (innerWidth - 2 * insetX) / 80,
+          lines,
+          lines > 0 ? xOk : () => true,
+          // xOk needs F/2 between neighbouring non-empty labels, all anchored in [lo, hi]:
+          // n labels that cannot be "" (no tickFormat, no string keys, no log) need
+          // (n − 1) F/2 of room. Thousands of band keys would format every round otherwise.
+          lines > 0 && !xo.tickFormat && band?.kind !== "string" && xType !== "log"
+            ? (n) => ((n - 1) * fontSize) / 2 > hi - lo
+            : undefined,
+        )
       : { ticks: [], labels: [] };
     const xLabels = lines > 0 ? xFit.labels : [];
 
