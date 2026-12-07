@@ -6,6 +6,7 @@ import * as d3s from "d3-scale";
 
 import {
   cacheSize,
+  logLabels,
   dateFormat,
   linearTickFormat,
   numberLabels,
@@ -14,6 +15,7 @@ import {
 } from "../src/engine/format.ts";
 import { ticks } from "../src/engine/linear.ts";
 import { measure, mono, sans } from "../src/engine/metrics.ts";
+import { timeLabels } from "../src/engine/time-format.ts";
 import { LONG_TIMEOUT, budget, domain, rng } from "./oracles/random.ts";
 
 describe("precisionFixed", () => {
@@ -185,4 +187,16 @@ describe("metrics", () => {
     expect(measure("😀", 10, sans)).toBeCloseTo(5.84, 5);
     expect(measure("", 10, sans)).toBe(0);
   });
+});
+
+test("log labels: scientific below 1e-4 and from 1e15, compact from 1e4", () => {
+  expect(logLabels([1e-5, 1e-4, 1e4, 9e14, 1e15], [true, true, true, true, true], "en-US")).toEqual(
+    ["1E−5", "0.0001", "10K", "900T", "1E15"],
+  );
+});
+
+test("irregular time ticks fall back to isoformat, its year signed past 9999", () => {
+  expect(timeLabels([Date.UTC(9999, 5, 1, 0, 0, 0, 7), Date.UTC(10000, 0, 3, 5)], "en-US")).toEqual(
+    [["9999-06-01T00:00:00.007Z"], ["+010000-01-03T05:00Z"]],
+  );
 });

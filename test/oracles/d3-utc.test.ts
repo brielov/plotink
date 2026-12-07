@@ -133,3 +133,22 @@ test("utc ticks terminate where d3's filtered intervals loop forever (the Date r
   expect(ticks.length).toBe(13);
   expect(ticks.every((t, i) => t <= MAX && (i === 0 || t > ticks[i - 1]!))).toBe(true);
 });
+
+test("utc ticks equal d3 when the target step is exactly an interval (bisect right)", () => {
+  const start = Date.UTC(2026, 0, 1);
+  for (const [span, count] of [
+    [10 * 864e5, 10],
+    [20 * 864e5, 10],
+    [60 * 6e4, 4],
+    [12 * 36e5, 4],
+    [70 * 864e5, 10],
+  ] as const) {
+    const ours = utcTicks(start, start + span, count);
+    const theirs = d3s
+      .scaleUtc()
+      .domain([start, start + span])
+      .ticks(count)
+      .map(Number);
+    expect(ours).toEqual(theirs);
+  }
+});

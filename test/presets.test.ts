@@ -554,3 +554,23 @@ test("V3 and def checks with hostile strings in every string option", () => {
     }
   }
 });
+
+test("bars: one bar per value, the last emphasized at the right end; gaps do not hide a negative", () => {
+  const svg = bars([3, Number.NaN, -2, 4]);
+  const groups = [...svg.matchAll(/<g class="chart-bar"([^>]*)>([\s\S]*?)<\/g>/g)];
+  expect(groups.length).toBe(2);
+  const xs = (g: string) => [...g.matchAll(/<rect x="([^"]+)"/g)].map((m) => Number(m[1]));
+  const faded = xs(groups[0]![2]!);
+  const last = xs(groups[1]![2]!);
+  expect(groups[0]![1]).toContain('opacity="0.35"');
+  expect(faded.length).toBe(2);
+  expect(last.length).toBe(1);
+  // Four bands, so the last value's bar starts in the last quarter of the 120-wide frame.
+  expect(last[0]!).toBeGreaterThan(90);
+  expect(Math.max(...faded)).toBeLessThan(last[0]!);
+  expect(svg).toContain("chart-zero");
+});
+
+test("barY refuses null options with the library's error", () => {
+  expect(() => barY([1], null as never)).toThrow("charts-svg: barY options must be an object");
+});

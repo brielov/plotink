@@ -508,3 +508,25 @@ test("a tickFormat returning null or undefined draws no label text (acceptance R
   });
   expect(svg).not.toContain("undefined");
 });
+
+test("a zero line only where the y domain straddles 0, not where it ends there", () => {
+  const zero = (ys: number[]) =>
+    plot({ width: 200, height: 100, marks: [lineY(ys)] }).includes("chart-zero");
+  expect(zero([-5, -1, 0])).toBe(false);
+  expect(zero([0, 1, 5])).toBe(false);
+  expect(zero([-5, -1, 1])).toBe(true);
+});
+
+test("a stroke width of 0 is kept, not read as unset", () => {
+  const rows = [
+    { x: 1, y: 1 },
+    { x: 2, y: 3 },
+  ];
+  const svg = (m: Mark) => plot({ width: 200, height: 100, marks: [m] });
+  expect(svg(line(rows, { x: "x", y: "y", strokeWidth: 0 }))).toMatch(
+    /class="chart-line"[^>]* stroke-width="0"/,
+  );
+  expect(svg(areaY([1, 3, 2], { stroke: "red", strokeWidth: 0 }))).toMatch(
+    /class="chart-area"[^>]* stroke-width="0"/,
+  );
+});

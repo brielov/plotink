@@ -120,6 +120,15 @@ test("thin: fixed cases", () => {
   expect([...tie.px.subarray(0, tie.m)]).toEqual([0.1, 0.4]);
   const inner = run({ px: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], ys: [[5, 1, 1, 9, 9, 3]] });
   expect([...inner.px.subarray(0, inner.m)]).toEqual([0.1, 0.2, 0.4, 0.6]);
+  // The same on a two-edge area: each edge's ties keep their first occurrence.
+  const band = run({
+    px: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+    ys: [
+      [5, 1, 1, 9, 9, 3],
+      [0, 0, 0, 0, 0, 0],
+    ],
+  });
+  expect([...band.px.subarray(0, band.m)]).toEqual([0.1, 0.2, 0.4, 0.6]);
   // Gaps collapse to one point and are never bridged.
   const gap = run({ px: [0.1, Number.NaN, Number.NaN, 0.2, 0.3], ys: [[1, 1, 1, 2, 3]] });
   expect(gap.m).toBe(4);
