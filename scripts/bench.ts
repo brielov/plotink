@@ -159,6 +159,8 @@ const workloads: Workload[] = [
     options: at(() => [lineY(everyThird)]),
     runs: 20,
     target: 30,
+    // Gaps finer than a column keep output O(n) by design: this bound cannot fail; the
+    // check here is that the path is drawn at all.
     thins: everyThird,
   },
   {
@@ -210,6 +212,7 @@ function outputProblems(w: Workload): string[] {
   if (w.thins) {
     const bound = 4 * (Math.ceil(options.width) + 1 + gaps(w.thins));
     for (const d of paths) {
+      if (/[^MLZ\d.,\s-]/.test(d)) problems.push("a curved path: its vertices are not counted");
       const vertices = (d.match(/[ML]/g) ?? []).length;
       if (vertices > bound) problems.push(`${vertices} vertices > ${bound}`);
     }
