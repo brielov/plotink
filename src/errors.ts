@@ -11,7 +11,7 @@ export function fail(message: string): never {
   throw new TypeError(`charts-svg: ${message}`);
 }
 
-/** An option a later milestone implements (D-M1-3: never draw a wrong chart quietly). */
+/** An option or kind the library does not draw (D-M1-3: never draw a wrong chart quietly). */
 export function unsupported(option: string): never {
   fail(`${option} is not supported yet`);
 }
