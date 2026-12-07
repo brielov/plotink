@@ -15,11 +15,14 @@ const DELIMITER = String.fromCharCode(0xffff);
 const PLACEHOLDER = new RegExp(`${DELIMITER}(\\d+)${DELIMITER}`, "g");
 
 /** FNV-1a 32-bit over UTF-16 code units, in base 36. */
-function fnv1a(text: string): string {
+function fnv1a(...parts: string[]): string {
+  // Hashing the parts in turn equals hashing their concatenation, without copying the SVG.
   let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+  for (const text of parts) {
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
   }
   return (h >>> 0).toString(36);
 }
@@ -84,6 +87,6 @@ export function plot(options: PlotOptions): string {
   svg += `<g transform="translate(${num(r.margin.left)},${num(r.margin.top)})">${body}</g></svg>`;
 
   if (defs.length === 0) return svg;
-  const prefix = (options.id ?? "c") + fnv1a(`${svg}|${r.width}x${r.height}`);
+  const prefix = (options.id ?? "c") + fnv1a(svg, `|${r.width}x${r.height}`);
   return svg.replace(PLACEHOLDER, (_, i: string) => `${prefix}-${i}`);
 }
