@@ -1,5 +1,6 @@
 /** Grid, zero rule and axis labels, in the exact markup of the output contract. */
 
+import type { Scale } from "../engine/scale.ts";
 import { escapeText, num } from "../svg/write.ts";
 import type { Resolved } from "./resolve.ts";
 
@@ -7,9 +8,9 @@ const GRID_PAINT = 'stroke="currentColor" stroke-opacity="0.1"';
 const ZERO_PAINT = 'stroke="currentColor" stroke-opacity="0.4"';
 const TEXT_PAINT = 'fill="currentColor" fill-opacity="0.7"';
 
-function project(ticks: readonly number[], r: Resolved["x"]): Float64Array {
-  const out = new Float64Array(ticks.length);
-  r.scale.project(Float64Array.from(ticks), out);
+function project(values: readonly number[], scale: Scale): Float64Array {
+  const out = new Float64Array(values.length);
+  scale.project(Float64Array.from(values), out);
   return out;
 }
 
@@ -17,8 +18,8 @@ function project(ticks: readonly number[], r: Resolved["x"]): Float64Array {
 export function axes(r: Resolved): string {
   const iw = num(r.innerWidth);
   const ih = num(r.innerHeight);
-  const ys = project(r.y.ticks, r.y);
-  const xs = project(r.x.ticks, r.x);
+  const ys = project(r.y.ticks, r.y.scale);
+  const xs = project(r.x.ticks, r.x.scale);
   let out = "";
   if (r.y.grid) {
     for (const y of ys) {
@@ -32,9 +33,7 @@ export function axes(r: Resolved): string {
   }
   const [d0, d1] = r.y.domain;
   if (r.y.grid && Math.min(d0, d1) < 0 && Math.max(d0, d1) > 0) {
-    const zero = new Float64Array(1);
-    r.y.scale.project(new Float64Array([0]), zero);
-    const y = num(zero[0]!);
+    const y = num(project([0], r.y.scale)[0]!);
     out += `<line class="chart-zero" x1="0" x2="${iw}" y1="${y}" y2="${y}" ${ZERO_PAINT}/>`;
   }
   const font = num(r.fontSize);

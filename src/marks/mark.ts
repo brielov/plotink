@@ -6,7 +6,6 @@
 import type { Scale } from "../engine/scale.ts";
 import { escapeAttr } from "../svg/write.ts";
 
-
 export interface Mark {
   readonly kind: string;
   /** Enough consecutive defined points for this kind, before any scale is applied. */

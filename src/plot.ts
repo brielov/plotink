@@ -10,8 +10,8 @@ import type { PlotOptions } from "./plot/resolve.ts";
 import { escapeAttr, escapeText, num } from "./svg/write.ts";
 
 /** U+FFFF never survives escaping, so it can only come from a real def placeholder. */
-const MARK = String.fromCharCode(0xffff);
-const PLACEHOLDER = new RegExp(`${MARK}(\\d+)${MARK}`, "g");
+const DELIMITER = String.fromCharCode(0xffff);
+const PLACEHOLDER = new RegExp(`${DELIMITER}(\\d+)${DELIMITER}`, "g");
 
 /** FNV-1a 32-bit over UTF-16 code units, in base 36. */
 function fnv1a(text: string): string {
@@ -43,7 +43,7 @@ export function plot(options: PlotOptions): string {
     height: r.innerHeight,
     stretch: false,
     def(tag, a, children) {
-      const ref = `${MARK}${defs.length}${MARK}`;
+      const ref = `${DELIMITER}${defs.length}${DELIMITER}`;
       defs.push(`<${tag} id="${ref}"${attrs(a)}>${children}</${tag}>`);
       return ref;
     },
