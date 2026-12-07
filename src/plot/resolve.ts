@@ -279,11 +279,10 @@ function extent(
       }
       if (c.kind === "time" && type === "log")
         fail(`a time channel cannot use the log ${scale} scale`);
-      bound = true;
-      if (c.kind === "time") time = true;
       // A zero baseline is a real 0 in the data (Plot's implicit stackY gives y1 = 0, even
       // for rows with no y), so it joins the extent; on log it adds nothing (D20).
-      if (c.baseline === "zero" && type !== "log" && c.values.length > 0) {
+      let some = c.baseline === "zero" && type !== "log" && c.values.length > 0;
+      if (some) {
         lo = Math.min(lo, 0);
         hi = Math.max(hi, 0);
       }
@@ -294,9 +293,14 @@ function extent(
       for (let i = 0; i < values.length; i++) {
         const v = values[i]!;
         if (!(v > floor && v < Infinity)) continue;
+        some = true;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
+      // No defined value: the channel takes no part (its mark is not drawable on this scale).
+      if (!some) continue;
+      bound = true;
+      if (c.kind === "time") time = true;
     }
   }
   if (!bound) return undefined;
@@ -518,8 +522,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const yType = yo.type === "log" ? "log" : "linear";
   const ex = extent(marks, "x", xTypeOption);
   const ey = extent(marks, "y", yo.type as ScaleType | undefined);
-  const bound = [ex, ey].filter((e) => e !== undefined);
-  if (bound.some((e) => !(e.lo <= e.hi))) return undefined;
+  // No defined value on any scale: "" before any layout error (I9).
+  if (ex === undefined && ey === undefined) return undefined;
 
   const fontSize = options.font?.size ?? DEFAULT_FONT_SIZE;
   const metrics = options.font?.metrics ?? sans;

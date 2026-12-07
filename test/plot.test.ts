@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { measure, sans } from "../src/engine/metrics.ts";
-import { areaY, dot, line, lineY, plot } from "../src/index.ts";
+import { areaY, dot, line, lineY, plot, ruleX, ruleY } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { assertWellFormed, parseXml } from "./oracles/xml.ts";
@@ -202,6 +202,19 @@ describe("I9: empty output", () => {
     expect(
       plot({ width: 300, height: 120, y: { domain: [0, 1e-9] }, marks: [lineY([1, 2])] }),
     ).toBe("");
+  });
+
+  test("a mark with no defined value on a scale does not hide a drawable rule", () => {
+    const size = { width: 300, height: 120 };
+    const cases = [
+      [ruleY([0]), dot([{ x: null, y: 1 }], { x: "x", y: "y" })],
+      [ruleY([1, 2]), ruleX([])],
+      [ruleY([1, 2]), ruleX([null, Number.NaN])],
+      [ruleX([3]), lineY([null, null])],
+    ];
+    for (const marks of cases) expect(plot({ ...size, marks })).toContain('class="chart-rule"');
+    // Alone, those marks still draw nothing.
+    expect(plot({ ...size, marks: [ruleX([null])] })).toBe("");
   });
 
   test('"" wins over the inner-size error on empty data', () => {
