@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { measure, sans } from "../src/engine/metrics.ts";
-import { areaY, dot, line, lineY, plot, ruleX, ruleY } from "../src/index.ts";
+import { areaY, barY, dot, line, lineY, plot, ruleX, ruleY } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { assertWellFormed, parseXml } from "./oracles/xml.ts";
@@ -591,5 +591,29 @@ test("I9 metamorphic: adding a mark with no defined value never changes the outp
     const want = plot({ ...size, marks });
     expect(want).not.toBe("");
     for (const extra of inert()) expect(plot({ ...size, marks: [...marks, extra] })).toBe(want);
+  }
+});
+
+test("an axis thinned from thousands of keys or explicit ticks keeps labels when a few fit", () => {
+  const size = { width: 720, height: 260 };
+  for (const n of [500, 3_000, 10_000]) {
+    const rows = Array.from({ length: n }, (_, i) => ({
+      d: new Date(Date.UTC(2000, 0, 1 + i)),
+      k: `k${i}`,
+      v: 1 + (i % 7),
+    }));
+    const axis = (svg: string) =>
+      (svg.match(/chart-axis-x[\s\S]*?<\/g>/)?.[0].match(/<text/g) ?? []).length;
+    for (const svg of [
+      plot({ ...size, marks: [barY(rows, { x: "d", y: "v" })] }),
+      plot({ ...size, marks: [barY(rows, { x: "k", y: "v" })] }),
+      plot({
+        ...size,
+        x: { ticks: rows.map((r) => r.d) },
+        marks: [line(rows, { x: "d", y: "v" })],
+      }),
+    ]) {
+      expect(axis(svg)).toBeGreaterThanOrEqual(2);
+    }
   }
 });

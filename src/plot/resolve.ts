@@ -627,7 +627,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
 
   /**
    * Fits one axis: from the hinted count, reduce (count × 0.75, or every k-th value of an
-   * explicit array) until `ok` accepts the labels, at most 20 rounds. Below 2 labels the
+   * explicit array) until `ok` accepts the labels, at most 20 rounds for counts. Below 2 labels the
    * axis shows none (architecture degrade rule); the grid keeps the last ticks.
    */
   function fit(
@@ -656,11 +656,15 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         : labelsFor(o, type, d, ticks, count, locale, lines, bk);
       // Never a single label: under two, the axis shows none (degrade rule).
       if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
-      if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
+      const thinned = Array.isArray(o.ticks) || bk !== undefined;
+      // Counts give up after 20 rounds; every-k-th thinning starts from every value (n can be
+      // thousands) and runs until it fits or under 2 labels are left: each round shrinks.
+      if ((round === 20 && !thinned) || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
       // Band ticks thin as an explicit array too, from every band (§Band axes, amended CP7).
-      if (Array.isArray(o.ticks) || bk) {
-        const k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
+      if (thinned) {
+        let k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
+        while (Math.ceil(all.length / k) >= ticks.length) k++;
         next = all.filter((_, i) => i % k === 0);
       } else {
         count = Math.min(count, ticks.length - 1) * 0.75;
