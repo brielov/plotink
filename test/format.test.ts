@@ -137,6 +137,8 @@ describe("numberLabels", () => {
     expect(numberLabels([0, 100000], 0, 100000, 1, "en-US")).toEqual(["0", "100,000"]);
     // Precision 1 makes "10,000.0" (8 characters) at max 1.5e4: compact.
     expect(numberLabels([10000, 15000], 0, 1, 10, "en-US")).toEqual(["10K", "15K"]);
+    // Max |tick| exactly 1e4 is in the range.
+    expect(numberLabels([5000, 10000], 0, 1, 10, "en-US")).toEqual(["5K", "10K"]);
     // A step far below the unit: exact at 6 digits but all equal, so fixed labels stay.
     expect(numberLabels([1e9, 1e9 + 200, 1e9 + 400], 1e9, 1e9 + 400, 2, "en-US")).toEqual([
       "1,000,000,000",
