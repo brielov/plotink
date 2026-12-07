@@ -63,10 +63,17 @@ export function num(v: number): string {
   // the whole part and up to two decimals as String(n / 100) would. Below 1e15 hundredths a
   // decimal has at most 15 significant digits, so it round-trips and String agrees; past
   // that (never a real coordinate) the double path keeps the old output.
-  if (n % 100 === 0 || n >= 1e15 || n <= -1e15) return String(n / 100);
-  const m = n < 0 ? -n : n;
-  const f = m % 100;
-  const whole = (m - f) / 100;
-  const sign = n < 0 ? "-" : "";
-  return `${sign}${whole}.${f % 10 === 0 ? f / 10 : f < 10 ? `0${f}` : f}`;
+  if (n >= 1e15 || n <= -1e15) return String(n / 100);
+  if (n < 0) {
+    const m = -n;
+    const f = m % 100;
+    return `-${(m - f) / 100}${FRACTION[f]}`;
+  }
+  const f = n % 100;
+  return `${(n - f) / 100}${FRACTION[f]}`;
 }
+
+/** The written fraction of each hundredths remainder: "", ".05", ".5", ".25" (perf log). */
+const FRACTION = Array.from({ length: 100 }, (_, f) =>
+  f === 0 ? "" : f % 10 === 0 ? `.${f / 10}` : f < 10 ? `.0${f}` : `.${f}`,
+);
