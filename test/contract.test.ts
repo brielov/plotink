@@ -271,7 +271,7 @@ test("a number past the Date range on a utc x is missing, as an invalid Date is"
     { t: Date.UTC(2020, 6, 1), y: 3 },
     { t: Date.UTC(2021, 0, 1), y: 2 },
   ];
-  const path = (r: object[], o: object) =>
+  const path = (r: { t: number | Date; y: number }[], o: object) =>
     plot({ width: 560, height: 280, marks: [line(r, { x: "t", y: "y" })], ...o }).match(
       /<path[^>]*d="([^"]*)"/,
     )![1];

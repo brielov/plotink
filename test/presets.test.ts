@@ -651,3 +651,11 @@ describe("the latest-point dot reads x as the line does", () => {
     }
   });
 });
+
+test("bars draws the zero rule for every value barY draws below zero", () => {
+  for (const v of [-3, "-3", -3n, " -3 "]) {
+    expect(bars([5, v as never, 4])).toContain("chart-zero");
+    expect(bars([5, 3, v as never])).toContain("chart-zero");
+  }
+  expect(bars([5, "3" as never, 4])).not.toContain("chart-zero");
+});

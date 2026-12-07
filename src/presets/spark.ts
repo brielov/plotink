@@ -5,7 +5,7 @@
 
 import { areaY } from "../marks/area.ts";
 import { barY } from "../marks/bar.ts";
-import { checkIterable } from "../marks/channel.ts";
+import { checkIterable, toNumber } from "../marks/channel.ts";
 import { lineY } from "../marks/line-y.ts";
 import { ruleY } from "../marks/rule.ts";
 import { plot } from "../plot.ts";
@@ -64,7 +64,11 @@ export function bars(values: Iterable<Value>, options: BarsOptions = {}): string
   const { o, v, base } = setup("bars", values, options);
   const n = v.length;
   let min = Infinity;
-  for (const x of v) if (typeof x === "number" && Number.isFinite(x)) min = Math.min(min, x);
+  // Coerced as barY reads y, so every bar drawn below zero gets the rule.
+  for (const x of v) {
+    const y = toNumber(x);
+    if (Number.isFinite(y)) min = Math.min(min, y);
+  }
   return plot({
     ...base,
     x: { paddingInner: 0.2 },
