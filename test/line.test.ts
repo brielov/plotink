@@ -107,16 +107,18 @@ describe("line", () => {
     expect([...values].map((v) => Number.isNaN(v))).toEqual([false, true, true, false, false]);
   });
 
-  test("strings: band is not supported yet; on an explicit continuous scale a TypeError", () => {
+  test("strings: an ordinal x on line is not supported yet; on an explicit continuous scale a TypeError", () => {
     const s = [
       { k: "a", v: 1 },
       { k: "b", v: 2 },
     ];
     expect(() => plot({ ...base, marks: [line(s, { x: "k", y: "v" })] })).toThrow(
-      /^charts-svg: a band scale is not supported yet$/,
+      /^charts-svg: an ordinal x on line is not supported yet$/,
     );
     const b = [{ k: true, v: 1 }];
-    expect(() => plot({ ...base, marks: [line(b, { x: "k", y: "v" })] })).toThrow(/band scale/);
+    expect(() => plot({ ...base, marks: [line(b, { x: "k", y: "v" })] })).toThrow(
+      /ordinal x on line/,
+    );
     for (const type of ["utc", "linear"] as const) {
       expect(() => plot({ ...base, x: { type }, marks: [line(s, { x: "k", y: "v" })] })).toThrow(
         TypeError,

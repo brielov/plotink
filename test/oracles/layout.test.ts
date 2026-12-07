@@ -7,7 +7,7 @@
 import { expect, test } from "bun:test";
 
 import { measure, sans } from "../../src/engine/metrics.ts";
-import { line, lineY, plot } from "../../src/index.ts";
+import { barY, line, lineY, plot } from "../../src/index.ts";
 import type { PlotOptions } from "../../src/index.ts";
 import { LONG_TIMEOUT, budget, domain, rng } from "./random.ts";
 import { assertWellFormed, parseXml } from "./xml.ts";
@@ -137,6 +137,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
   // Log scales: data ≤ 0 is missing; unlabelled minor ticks write no text (CP2).
   const yLog = r() < 0.25;
   let xLog = false;
+  let band = false;
   let mark;
   let xMag = n;
   if (time) {
@@ -156,6 +157,16 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     const rows = ys.map((v, i) => ({ x: x0 + ((x1 - x0) * i) / (n - 1), v }));
     mark = r() < 0.5 ? lineY(ys) : line(rows, { x: "x", y: "v" });
     xLog = r() < 0.2;
+    // Band axes: string or number keys, thinned labels at band centres.
+    if (r() < 0.2) {
+      const numeric = r() < 0.5;
+      mark = barY(
+        ys.map((v, i) => ({ k: numeric ? x0 + i * 7 : `key ${i}`, v })),
+        { x: "k", y: "v" },
+      );
+      xLog = false;
+      band = true;
+    }
     if (mark.kind === "lineY") xMag = n;
   }
   const options: PlotOptions = {
@@ -193,6 +204,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
   const liveness =
     roomy &&
     !xLog &&
+    !band &&
     !xAxisOff &&
     !margin &&
     font <= 16 &&

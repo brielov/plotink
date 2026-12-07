@@ -175,3 +175,8 @@ export function logLabels(
     );
   });
 }
+
+/** A number at its exact significant digits through Intl, with U+2212 (band number keys). */
+export function exactLabel(v: number, locale: string): string {
+  return minus(numberFormat(locale, { maximumSignificantDigits: exactDigits(v) }).format(v));
+}

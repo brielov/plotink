@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import * as d3s from "d3-scale";
 
 import { measure, sans } from "../../src/engine/metrics.ts";
-import { areaY, line, lineY, plot } from "../../src/index.ts";
+import { areaY, barY, line, lineY, plot } from "../../src/index.ts";
 import type { PlotOptions, ScaleOptions } from "../../src/index.ts";
 import { resolve } from "../../src/plot/resolve.ts";
 import { checkDefs } from "./defs.ts";
@@ -263,6 +263,51 @@ test(
       }
       const want = expectTimeDrawable(rows, options);
       if (want !== undefined && (svg !== "") !== want) throw new Error(`I9 at ${where}`);
+    }
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
+
+test(
+  "random barY plots never throw, stay well-formed and satisfy I5 and I9",
+  () => {
+    const r = rng(0xba7);
+    const keys = ["a", "b", "c", "dd", "e", 1, 2, 30];
+    for (let c = 0; c < budget(500, 50_000); c++) {
+      const values = data(r);
+      const strings = r() < 0.6;
+      const rows = values.map((v) => ({
+        k: r() < 0.08 ? null : strings ? keys[Math.floor(r() * 5)] : keys[5 + Math.floor(r() * 3)],
+        v,
+      }));
+      const log = r() < 0.2;
+      const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
+      const minHeight = 16 + 3 * fontSize + 16;
+      const options: PlotOptions = {
+        width: 120 + Math.floor(r() * 1480),
+        height: Math.ceil(minHeight + r() * (800 - minHeight)),
+        font: { size: fontSize },
+        x: r() < 0.3 ? { paddingInner: r(), paddingOuter: r() * 2 } : {},
+        y: log ? { type: "log" } : { nice: r() < 0.5 ? true : undefined },
+        marks: [barY(rows, { x: "k", y: "v", opacity: r() < 0.5 ? 0.35 : undefined })],
+      };
+      const where = `seed 0xba7 case ${c}: ${JSON.stringify({ ...options, marks: rows })}`;
+      let svg: string;
+      try {
+        svg = plot(options);
+      } catch (e) {
+        throw new Error(`threw at ${where}: ${String(e)}`);
+      }
+      // I9, independently: a bar draws iff its key is defined and y is finite (> 0 on log);
+      // the y domain covers every value, so a defined y projects into the frame.
+      const want = rows.some((d) => d.k != null && Number.isFinite(d.v) && (!log || d.v! > 0));
+      if ((svg !== "") !== want) throw new Error(`I9 at ${where}`);
+      if (svg === "") continue;
+      assertWellFormed(svg);
+      if (I5.test(svg)) throw new Error(`I5 at ${where}`);
+      checkDefs(svg);
+      if (!/<rect /.test(svg)) throw new Error(`I9: frame without a bar at ${where}`);
     }
     expect(true).toBe(true);
   },

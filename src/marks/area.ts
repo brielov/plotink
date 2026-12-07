@@ -7,7 +7,7 @@
 import { areaPath } from "../engine/curve.ts";
 import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
-import { fail, unsupported } from "../errors.ts";
+import { fail } from "../errors.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
 import type { Channel, NumberChannel } from "./channel.ts";
 import { fadeMask } from "./defs.ts";
@@ -36,7 +36,6 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
   if (o1 !== undefined && options.y !== undefined) fail("areaY takes y, or y1 and y2, not both");
   // Plot's shorthand: data of numbers with no y is y = the value, x = the index.
   const x: ChannelData = positionChannel(d, options.x ?? ((_: T, i: number) => i), "areaY x", "x");
-  if (x.kind === "ordinal") unsupported("an ordinal x on areaY");
   let channels: Record<string, ChannelData>;
   let top: NumberChannel;
   let bottom: NumberChannel | undefined;
@@ -50,7 +49,8 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
     if (baseline === "zero") top = { ...top, baseline: "zero" };
     channels = { x, y: top };
   }
-  const xs = x.values;
+  // An ordinal x is reported by plot (D19 on the resolved scale); it never draws here.
+  const xs = x.kind === "ordinal" ? new Float64Array(d.length).fill(Number.NaN) : x.values;
   const tops = top.values;
   const bottoms = bottom?.values;
   const cls = classAttr("chart-area", options.className);

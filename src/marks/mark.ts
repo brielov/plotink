@@ -117,7 +117,7 @@ export function checkFill(style: FillStyle): void {
 }
 
 /** Plot's `isNoneish`: no colour given, or "none" in any case and spacing. */
-export function noneish(colour: string | undefined): boolean {
+function noneish(colour: string | undefined): boolean {
   return colour === undefined || /^\s*none\s*$/i.test(colour);
 }
 

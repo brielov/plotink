@@ -77,7 +77,7 @@ export function positionChannel<T>(
   for (let i = 0; i < data.length; i++) {
     const v = get(data[i]!, i);
     if (kind === undefined && v != null) {
-      if (typeof v === "string" || typeof v === "boolean") return ordinal(data, get, i, v, scale);
+      if (typeof v === "string" || typeof v === "boolean") return ordinalFrom(data, get, i, scale);
       kind = v instanceof Date ? "time" : "number";
     }
     if (kind === "time") {
@@ -88,26 +88,65 @@ export function positionChannel<T>(
   return { scale, kind: kind ?? "number", values };
 }
 
+/** The code of a missing key: no key table entry, never interned (plan §Data layout). */
+export const MISSING = 0xffffffff;
+
+type KeyKind = "string" | "number" | "time";
+
+/** A key of `kind`, or undefined when `v` is missing or of another kind. */
+function keyOf(v: unknown, kind: KeyKind): string | number | undefined {
+  if (kind === "string") {
+    return typeof v === "string" || typeof v === "boolean" ? String(v) : undefined;
+  }
+  if (kind === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+  if (!(v instanceof Date)) return undefined;
+  const t = clip(v.getTime());
+  return Number.isNaN(t) ? undefined : t;
+}
+
+/** The key kind of a value, or undefined for a missing one. */
+function kindOf(v: unknown): KeyKind | undefined {
+  if (typeof v === "string" || typeof v === "boolean") return "string";
+  if (typeof v === "number") return Number.isFinite(v) ? "number" : undefined;
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : "time";
+  return undefined;
+}
+
 /**
- * An ordinal channel from index `start` on (everything before it was nullish), keys
- * interned in first-seen order. Keys are strings for now; M3's band keys follow the
- * architecture's `keyKind` (a later Date must not become a host-time-zone string).
+ * An ordinal channel: keys interned in first-seen order, their kind from the first defined
+ * value (strings and booleans as `String(v)`, finite numbers, valid Dates as epoch ms after
+ * TimeClip). Missing values and values of another kind keep the code MISSING.
  */
-function ordinal<T>(
+function ordinalFrom<T>(
   data: readonly T[],
   get: (d: T, i: number) => unknown,
   start: number,
-  first: unknown,
   scale: "x" | "y",
-): ChannelData {
-  const index = new Map<string, number>();
-  const keys: string[] = [];
-  const codes = new Uint32Array(data.length);
+): ChannelData & { kind: "ordinal" } {
+  const index = new Map<string | number, number>();
+  const keys: (string | number)[] = [];
+  const codes = new Uint32Array(data.length).fill(MISSING);
+  let kind: KeyKind | undefined;
   for (let i = start; i < data.length; i++) {
-    const key = String(i === start ? first : get(data[i]!, i));
+    const v = get(data[i]!, i);
+    kind ??= kindOf(v);
+    if (kind === undefined) continue;
+    const key = keyOf(v, kind);
+    if (key === undefined) continue;
     let code = index.get(key);
     if (code === undefined) index.set(key, (code = keys.push(key) - 1));
     codes[i] = code;
   }
-  return { scale, kind: "ordinal", keyKind: "string", codes, keys };
+  // A channel with no keys carries any keyKind; plot ignores it (keys.length === 0).
+  return { scale, kind: "ordinal", keyKind: kind ?? "string", codes, keys };
+}
+
+/** An ordinal channel on a band scale (barY's x), whatever the kind of its keys. */
+export function ordinalChannel<T>(
+  data: readonly T[],
+  channel: Channel<T, unknown>,
+  name: string,
+  scale: "x" | "y",
+): ChannelData & { kind: "ordinal" } {
+  return { ...ordinalFrom(data, accessor(channel, name), 0, scale), band: true };
 }

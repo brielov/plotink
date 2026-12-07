@@ -146,9 +146,13 @@ describe("areaY", () => {
       'charts-svg: baseline must be "zero" or "frame"',
     );
     expect(() => areaY([1], { curve: "basis" as never })).toThrow("charts-svg: curve must be");
-    expect(() => areaY([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })).toThrow(
-      "not supported yet",
-    );
+    expect(() =>
+      plot({
+        width: 300,
+        height: 120,
+        marks: [areaY([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })],
+      }),
+    ).toThrow("charts-svg: an ordinal x on areaY is not supported yet");
     expect(() => areaY(5 as never, {})).toThrow("charts-svg: areaY data must be iterable");
   });
 });

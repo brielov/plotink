@@ -3,7 +3,8 @@
  * markup is written. Internal; tests import it to check layout directly.
  */
 
-import { logLabels, numberLabels, resolveLocale } from "../engine/format.ts";
+import { bandScale } from "../engine/band.ts";
+import { exactLabel, logLabels, numberLabels, resolveLocale } from "../engine/format.ts";
 import { linearScale, nice as niceDomain, ticks as linearTicks } from "../engine/linear.ts";
 import { logLabelled, logNice, logScale, logTicks } from "../engine/log.ts";
 import { measure, sans } from "../engine/metrics.ts";
@@ -13,6 +14,7 @@ import type { Scale } from "../engine/scale.ts";
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
 import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
+import { MISSING } from "../marks/channel.ts";
 import { hasRun } from "../marks/mark.ts";
 import type { Mark } from "../marks/mark.ts";
 
@@ -74,7 +76,13 @@ export interface ResolvedScale {
   readonly grid: boolean;
 }
 
-type ScaleType = "linear" | "utc" | "log";
+type ScaleType = "linear" | "utc" | "log" | "band";
+
+/** A band scale's keys in domain order, and their kind. */
+interface BandKeys {
+  readonly keys: readonly (string | number)[];
+  readonly kind: "string" | "number" | "time";
+}
 
 export interface Resolved {
   readonly width: number;
@@ -92,6 +100,8 @@ export interface Resolved {
   readonly y: ResolvedScale;
   /** The marks that are drawable under the resolved scales, in order. */
   readonly marks: readonly Mark[];
+  /** Per drawable mark: on a band x, the band start of each of its own keys (NaN outside the domain). */
+  readonly xBands: readonly (Float64Array | undefined)[];
 }
 
 const DEFAULT_FONT_SIZE = 12.5;
@@ -118,15 +128,37 @@ function finiteValue(name: string, v: unknown): number {
 }
 
 function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
-  const allowed = axis === "x" ? ["linear", "utc", "log"] : ["linear", "log"];
+  const allowed = axis === "x" ? ["linear", "utc", "log", "band"] : ["linear", "log"];
   if (o.type !== undefined && !allowed.includes(o.type)) unsupported(`${axis}.type "${o.type}"`);
   checkFinite(`${axis}.ticks`, Array.isArray(o.ticks) ? undefined : o.ticks);
-  if (Array.isArray(o.ticks)) o.ticks.forEach((t) => finiteValue(`${axis}.ticks`, t));
-  for (const k of ["inset", "padding", "paddingInner", "paddingOuter"] as const) {
-    if (o[k] !== undefined) unsupported(`${axis}.${k}`);
+  // Band ticks may be string keys; anywhere else a string tick is never inside the domain.
+  if (Array.isArray(o.ticks)) {
+    o.ticks.forEach((t) => {
+      if (axis === "y" || typeof t !== "string") finiteValue(`${axis}.ticks`, t);
+    });
+  }
+  if (o.inset !== undefined) unsupported(`${axis}.inset`);
+  for (const k of ["padding", "paddingInner"] as const) {
+    checkFinite(`${axis}.${k}`, o[k]);
+    if (o[k] !== undefined && !(o[k] >= 0 && o[k] <= 1))
+      badNumber(`${axis}.${k} must be in [0, 1]`);
+  }
+  checkFinite(`${axis}.paddingOuter`, o.paddingOuter);
+  if (o.paddingOuter !== undefined && o.paddingOuter < 0) {
+    badNumber(`${axis}.paddingOuter must be ≥ 0`);
   }
   const d = o.domain;
-  if (d !== undefined) {
+  // A band domain is a list of keys; whether a list is allowed depends on the resolved type.
+  const list =
+    axis === "x" &&
+    d !== undefined &&
+    (o.type === "band" || d.length !== 2 || d.some((v) => typeof v === "string"));
+  if (list) {
+    if (o.type !== undefined && o.type !== "band") fail(`${axis}.domain must be a pair`);
+    d.forEach((v) => {
+      if (typeof v !== "string") finiteValue(`${axis}.domain`, v);
+    });
+  } else if (d !== undefined) {
     if (d.length !== 2) fail(`${axis}.domain must be a pair`);
     d.forEach((v) => finiteValue(`${axis}.domain`, v));
     if (isDate(d[0]) !== isDate(d[1])) fail(`${axis}.domain must not mix numbers and Dates`);
@@ -171,7 +203,8 @@ function validate(o: PlotOptions): void {
 
 /**
  * The finite extent of every channel bound to `scale`, whether any is a time channel, or
- * undefined if none is bound. An ordinal channel is an error until band scales exist.
+ * undefined if none is bound. D19 on the resolved scale: only barY's ordinal x reaches a
+ * band scale, and nothing else does. A channel with no defined value takes no part.
  */
 function extent(
   marks: readonly Mark[],
@@ -185,9 +218,23 @@ function extent(
   for (const m of marks) {
     for (const c of Object.values(m.channels)) {
       if (c.scale !== scale) continue;
-      if (c.kind === "ordinal" || c.band) {
-        if (type !== undefined) fail(`a string channel cannot use the ${type} ${scale} scale`);
-        unsupported("a band scale");
+      if (c.kind === "ordinal") {
+        if (c.keys.length === 0) continue;
+        if (scale === "y") fail("an ordinal channel cannot use the y scale");
+        if (type !== undefined && type !== "band") {
+          fail(`an ordinal channel cannot use the ${type} ${scale} scale`);
+        }
+        if (!c.band) unsupported(`an ordinal x on ${m.kind}`);
+        // A band's domain is its keys (bandKeys); the numeric extent only marks it bound.
+        bound = true;
+        lo = hi = 0;
+        continue;
+      }
+      if (type === "band") {
+        if (c.values.some(Number.isFinite)) {
+          fail(`a ${c.kind} channel cannot use the band ${scale} scale`);
+        }
+        continue;
       }
       if (c.kind === "time" && type === "log")
         fail(`a time channel cannot use the log ${scale} scale`);
@@ -213,6 +260,38 @@ function extent(
   }
   if (!bound) return undefined;
   return { lo, hi, time };
+}
+
+/**
+ * A band x's keys: the explicit domain list as given, or the union of every ordinal x
+ * channel's keys, distinct, in natural ascending order (Plot's `ascendingDefined`). Key
+ * kinds must agree; a channel with no keys takes no part.
+ */
+function bandKeys(marks: readonly Mark[], o: ScaleOptions): BandKeys {
+  let kind: BandKeys["kind"] | undefined;
+  const all = new Set<string | number>();
+  for (const mk of marks) {
+    for (const c of Object.values(mk.channels)) {
+      if (c.scale !== "x" || c.kind !== "ordinal" || c.keys.length === 0) continue;
+      if (kind !== undefined && c.keyKind !== kind) {
+        fail("band keys must not mix strings, numbers and Dates");
+      }
+      kind = c.keyKind;
+      for (const k of c.keys) all.add(k);
+    }
+  }
+  if (o.domain) {
+    const keys = [...new Set(o.domain.map((v) => (isDate(v) ? v.getTime() : v)))];
+    const first = o.domain[0];
+    return {
+      keys,
+      kind: kind ?? (typeof first === "string" ? "string" : isDate(first) ? "time" : "number"),
+    };
+  }
+  const keys = [...all];
+  if (kind === "string") keys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  else keys.sort((a, b) => (a as number) - (b as number));
+  return { keys, kind: kind ?? "string" };
 }
 
 function domainOf(
@@ -265,7 +344,19 @@ function tickValues(
   type: ScaleType,
   d: readonly [number, number],
   count: number,
+  band?: BandKeys,
 ): number[] {
+  if (band) {
+    // Band ticks are domain indices: an explicit array names keys; otherwise every k-th
+    // band from the first, with k = ceil(n / count) (thinning as an explicit array).
+    if (Array.isArray(o.ticks)) {
+      const wanted = new Set(o.ticks.map((t) => (isDate(t) ? t.getTime() : t)));
+      return band.keys.flatMap((k, i) => (wanted.has(k) ? [i] : []));
+    }
+    const n = band.keys.length;
+    const k = Math.max(1, Math.ceil(n / Math.max(count, 1e-9)));
+    return Array.from({ length: Math.ceil(n / k) }, (_, i) => i * k);
+  }
   if (Array.isArray(o.ticks)) {
     const lo = Math.min(d[0], d[1]);
     const hi = Math.max(d[0], d[1]);
@@ -294,9 +385,12 @@ function labelsFor(
   count: number,
   locale: string,
   lines: number,
+  band?: BandKeys,
 ): Labels {
-  const base: Labels =
-    type === "utc"
+  const keyAt = (t: number) => band!.keys[t]!;
+  const base: Labels = band
+    ? bandLabels(ticks.map(keyAt), band.kind, locale)
+    : type === "utc"
       ? timeLabels(ticks, locale).map((l) => l.slice(0, lines))
       : type === "log"
         ? logLabels(ticks, logLabelled(d, ticks, count), locale).map((l) => [l])
@@ -305,11 +399,29 @@ function labelsFor(
   return ticks.map((t, i) => {
     // Plot hands tickFormat to d3's log tickFormat, which skips unlabelled ticks.
     if (type === "log" && base[i]![0] === "") return [""];
-    const value = type === "utc" ? new Date(t) : t;
+    const value = band
+      ? band.kind === "time"
+        ? new Date(keyAt(t))
+        : keyAt(t)
+      : type === "utc"
+        ? new Date(t)
+        : t;
     const parts = String(o.tickFormat!(value, i, base[i]!.join("\n"))).split("\n");
     if (lines < 2 || parts.length === 1) return [parts.join(" ")];
     return [parts[0]!, parts.slice(1).join(" ")];
   });
+}
+
+/** Band key labels, one line each (D-M3-3): strings as written, numbers through Intl, times as their time labels joined. */
+function bandLabels(
+  keys: readonly (string | number)[],
+  kind: BandKeys["kind"],
+  locale: string,
+): Labels {
+  if (kind === "string") return keys.map((k) => [String(k)]);
+  // One line: a time label's two lines joined, so a month or year change stays readable.
+  if (kind === "time") return timeLabels(keys as number[], locale).map((l) => [l.join(" ")]);
+  return keys.map((k) => [exactLabel(k as number, locale)]);
 }
 
 /** Whether a label shows: one whose lines are all "" (an unlabelled log tick) is no label. */
@@ -325,7 +437,11 @@ function shown(labels: Labels): number {
 }
 
 /** The scale for a resolved type. */
-function scaleOf(type: ScaleType, d: readonly [number, number], range: [number, number]): Scale {
+function scaleOf(
+  type: Exclude<ScaleType, "band">,
+  d: readonly [number, number],
+  range: [number, number],
+): Scale {
   return type === "log" ? logScale(d, range) : linearScale(d, range, type);
 }
 
@@ -344,9 +460,12 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const xo = options.x ?? {};
   const yo = options.y ?? {};
   if (marks.length === 0) return undefined;
-  // validate() admits only linear, utc and log so far.
-  const xTypeOption = xo.type as ScaleType | undefined;
-  const yType: ScaleType = yo.type === "log" ? "log" : "linear";
+  // Plot's inference: an explicit type, then barY's band hint (then, below, time or linear).
+  const banded = marks.some((mk) =>
+    Object.values(mk.channels).some((c) => c.scale === "x" && c.band),
+  );
+  const xTypeOption = xo.type ?? (banded ? "band" : undefined);
+  const yType = yo.type === "log" ? "log" : "linear";
   const ex = extent(marks, "x", xTypeOption);
   const ey = extent(marks, "y", yo.type as ScaleType | undefined);
   const bound = [ex, ey].filter((e) => e !== undefined);
@@ -360,8 +479,19 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const minLeft = m.left ?? 0;
   const xAxis = ex !== undefined && xo.axis !== false;
   const yAxis = ey !== undefined && yo.axis !== false;
-  // Plot's inference: an explicit type, then a Date domain, then any time channel.
   const xType: ScaleType = xTypeOption ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
+  const band = xType === "band" ? bandKeys(marks, xo) : undefined;
+  if (band && band.keys.length === 0) return undefined;
+  if (
+    !band &&
+    xo.domain &&
+    (xo.domain.length !== 2 || xo.domain.some((v) => typeof v === "string"))
+  ) {
+    fail("x.domain must be a pair");
+  }
+  if (!band && Array.isArray(xo.ticks) && xo.ticks.some((t) => typeof t === "string")) {
+    fail("x.ticks must be numbers or Dates");
+  }
   // Margins come from options and kinds, never from labels (layout order, step 2).
   // While y labels may show, top and bottom keep F/2 so the end labels stay inside.
   const yRoom = yo.axis !== false ? fontSize / 2 : 0;
@@ -373,7 +503,11 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
   const yDomain: [number, number] = ey ? domainOf(yo, yType, ey) : [0, 1];
-  const xDomain: [number, number] = ex ? domainOf(xo, xType, ex) : [0, 1];
+  const xDomain: [number, number] = band
+    ? [0, band.keys.length - 1]
+    : ex
+      ? domainOf(xo, xType, ex)
+      : [0, 1];
   const measureLine = (text: string) => measure(text, fontSize, metrics);
 
   /**
@@ -389,11 +523,12 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     lines: number,
     ok: (ticks: readonly number[], labels: Labels) => boolean,
   ): { ticks: number[]; labels: Labels } {
+    const bk = type === "band" ? band : undefined;
     let count = countOf(o, hint);
-    const all = tickValues(o, type, d, count);
+    const all = tickValues(o, type, d, count, bk);
     let ticks = all;
     for (let round = 0; ; round++) {
-      const labels = labelsFor(o, type, d, ticks, count, locale, lines);
+      const labels = labelsFor(o, type, d, ticks, count, locale, lines, bk);
       // Never a single label: under two, the axis shows none (degrade rule).
       if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
@@ -403,7 +538,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         next = all.filter((_, i) => i % k === 0);
       } else {
         count = Math.min(count, ticks.length - 1) * 0.75;
-        next = tickValues(o, type, d, count);
+        next = tickValues(o, type, d, count, bk);
       }
       if (next.length < 2) return { ticks, labels: [] };
       ticks = next;
@@ -439,7 +574,16 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       else yLabels = [];
     }
     const innerWidth = width - left - right;
-    const xScale = scaleOf(xType, xDomain, [0, innerWidth]);
+    const xScale = band
+      ? bandScale(band.keys.length, [0, innerWidth], {
+          paddingInner: xo.paddingInner ?? xo.padding ?? 0.1,
+          paddingOuter: xo.paddingOuter ?? xo.padding ?? 0.1,
+          align: 0.5,
+          round: undefined,
+        })
+      : scaleOf(xType as Exclude<ScaleType, "band">, xDomain, [0, innerWidth]);
+    // Ticks sit at band centres (start + bandwidth / 2); continuous scales have bandwidth 0.
+    const centre = xScale.bandwidth / 2;
     // x boxes share X′ per tick, clamped into the viewBox (and right of the y labels when
     // a big font makes the bottom y label reach the x band); rows ≥ F/2 apart.
     const lo = fontSize > 16 && yLabels.length > 0 ? 0 : -left;
@@ -447,6 +591,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     const anchors = (ticks: readonly number[], labels: Labels) => {
       const xs = project(ticks, xScale);
       const out: number[] = [];
+      for (let i = 0; i < xs.length; i++) xs[i]! += centre;
       for (let i = 0; i < ticks.length; i++) {
         const half = Math.max(...labels[i]!.map(measureLine)) / 2;
         if (lo + half > hi - half) return undefined;
@@ -475,16 +620,44 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       : { ticks: [], labels: [] };
     const xLabels = lines > 0 ? xFit.labels : [];
 
-    const drawable = marks.filter((mark) => {
+    // Per mark, the band start of each of its keys: NaN for keys outside an explicit domain.
+    const keyIndex = band ? new Map(band.keys.map((k, i) => [k, i])) : undefined;
+    const bandOf = (mark: Mark): Float64Array | undefined => {
+      const c = mark.channels.x;
+      if (!keyIndex || c?.kind !== "ordinal") return undefined;
+      const out = new Float64Array(c.keys.length);
+      xScale.project(
+        Float64Array.from(c.keys, (k) => keyIndex.get(k) ?? -1),
+        out,
+      );
+      return out;
+    };
+    const drawable: Mark[] = [];
+    const xBands: (Float64Array | undefined)[] = [];
+    for (const mark of marks) {
+      const xBand = bandOf(mark);
       const columns: Float64Array[] = [];
       for (const c of Object.values(mark.channels)) {
-        if (c.kind === "ordinal") continue;
+        if (c.kind === "ordinal") {
+          // A missing key (MISSING, or outside the domain) is an undefined point.
+          const out = new Float64Array(c.codes.length);
+          for (let i = 0; i < out.length; i++) {
+            const code = c.codes[i]!;
+            out[i] = code === MISSING || !xBand ? Number.NaN : xBand[code]!;
+          }
+          columns.push(out);
+          continue;
+        }
         const out = new Float64Array(c.values.length);
         (c.scale === "x" ? xScale : yScale).project(c.values, out);
         columns.push(out);
       }
-      return columns.length === 0 ? mark.drawable : hasRun(columns, mark.minRun, defined);
-    });
+      const ok = columns.length === 0 ? mark.drawable : hasRun(columns, mark.minRun, defined);
+      if (ok) {
+        drawable.push(mark);
+        xBands.push(xBand);
+      }
+    }
     if (drawable.length === 0) return undefined;
     return {
       width,
@@ -510,6 +683,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         grid: ey !== undefined && yo.grid !== false,
       },
       marks: drawable,
+      xBands,
     };
   }
 

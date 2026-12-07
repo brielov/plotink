@@ -311,9 +311,6 @@ describe("option coverage", () => {
     ["a Date y domain", { y: { domain: [new Date(0), new Date(1)] } }],
     ["stretch", { stretch: true }],
     ["y.inset", { y: { inset: 4 } }],
-    ["x.padding", { x: { padding: 0.1 } }],
-    ["x.paddingInner", { x: { paddingInner: 0.1 } }],
-    ["x.paddingOuter", { x: { paddingOuter: 0.1 } }],
   ];
   for (const [name, o] of unsupported) {
     test(`${name} throws "not supported yet"`, () => {

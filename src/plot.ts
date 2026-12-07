@@ -58,7 +58,10 @@ export function plot(options: PlotOptions): string {
     },
   };
   let body = axes(r);
-  for (const mark of r.marks) body += mark.render(ctx);
+  r.marks.forEach((mark, i) => {
+    const xBand = r.xBands[i];
+    body += mark.render(xBand ? { ...ctx, xBand } : ctx);
+  });
 
   const label = options.label ? escapeAttr(options.label) : "";
   const cls = options.className ? `chart ${escapeAttr(options.className)}` : "chart";

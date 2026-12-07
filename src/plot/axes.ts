@@ -13,7 +13,8 @@ export function axes(r: Resolved): string {
   const iw = num(r.innerWidth);
   const ih = num(r.innerHeight);
   const ys = project(r.y.ticks, r.y.scale);
-  const xs = project(r.x.ticks, r.x.scale);
+  // x ticks sit at band centres; continuous scales have bandwidth 0.
+  const xs = project(r.x.ticks, r.x.scale).map((x) => x + r.x.scale.bandwidth / 2);
   let out = "";
   if (r.y.grid) {
     for (const y of ys) {
