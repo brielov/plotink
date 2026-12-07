@@ -71,7 +71,6 @@ describe("linearTickFormat", () => {
     expect(resolveLocale("not a locale!!")).toBe("en-US");
     expect(resolveLocale("es-AR")).toBe("es-AR");
     expect(resolveLocale("qaa")).toBe("en-US");
-    expect(linearTickFormat(0, 1, 10, "not a locale!!")(0.5)).toBe("0.5");
   });
   test("keeps at most 64 cached formatters", () => {
     for (let p = 0; p < 101; p++) linearTickFormat(0, Math.pow(10, -p), 1, "en-US");

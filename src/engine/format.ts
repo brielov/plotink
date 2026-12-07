@@ -28,7 +28,7 @@ function formatter(locale: string, digits: number): Intl.NumberFormat {
   let f = cache.get(key);
   if (f === undefined) {
     if (cache.size >= CACHE_LIMIT) cache.clear();
-    f = new Intl.NumberFormat(resolveLocale(locale), {
+    f = new Intl.NumberFormat(locale, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
@@ -55,7 +55,7 @@ export function precisionFixed(step: number): number {
 
 /**
  * Returns a formatter for the ticks of the linear domain [d0, d1] at `count`, matching
- * d3's `scale.tickFormat(count)` in precision. Any `locale` string is accepted (D18).
+ * d3's `scale.tickFormat(count)` in precision. `locale` must come from `resolveLocale`.
  */
 export function linearTickFormat(
   d0: number,

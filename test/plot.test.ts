@@ -108,6 +108,7 @@ describe("plot output", () => {
     const svg = plot({ ...goal, locale: "es-AR", font: { size: 10 } });
     expect(svg).toContain(">1.100</text>");
     expect(svg).toContain('font-size="10"');
+    expect(plot({ ...goal, locale: "not a locale!!" })).toBe(plot(goal));
   });
 });
 
