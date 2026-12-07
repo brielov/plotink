@@ -124,15 +124,22 @@ export function numberLabels(
 ): string[] {
   const format = linearTickFormat(d0, d1, count, locale);
   const labels = ticks.map(format);
-  const widest = Math.max(0, ...labels.map((l) => l.length));
-  const largest = Math.max(0, ...ticks.map(Math.abs));
+  // Index loops: a spread into Math.max overflows the stack on huge tick counts.
+  let widest = 0;
+  let largest = 0;
+  for (let i = 0; i < ticks.length; i++) {
+    widest = Math.max(widest, labels[i]!.length);
+    largest = Math.max(largest, Math.abs(ticks[i]!));
+  }
   if (widest <= 7 || largest < 1e4) return labels;
   const full = compact(locale, 0, 6);
+  const exactLabels = ticks.map((t) => full.format(t));
   for (let d = 0; d <= 3; d++) {
     const short = compact(locale, 0, d);
-    const exact = ticks.every((t) => short.format(t) === full.format(t));
-    const out = exact ? ticks.map((t) => minus(compact(locale, d, d).format(t))) : [];
-    if (exact && new Set(out).size === out.length) return out;
+    if (!ticks.every((t, i) => short.format(t) === exactLabels[i])) continue;
+    const f = compact(locale, d, d);
+    const out = ticks.map((t) => minus(f.format(t)));
+    if (new Set(out).size === out.length) return out;
   }
   return labels;
 }

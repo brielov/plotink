@@ -50,7 +50,11 @@ describe("linearTickFormat", () => {
       const ref = d3s.scaleLinear().domain([d0, d1]).tickFormat(count);
       const ts = ticks(d0, d1, count);
       const ours = numberLabels(ts, d0, d1, count, "en-US");
-      const compact = ours.some((l) => /[KMBT]$/.test(l));
+      // D13's compact range, decided from d3's labels (not ours), is covered by goldens.
+      const d3Labels = ts.map((t) => ref(t));
+      const compact =
+        Math.max(0, ...d3Labels.map((l) => l.length)) > 7 &&
+        Math.max(0, ...ts.map(Math.abs)) >= 1e4;
       ts.forEach((t, i) => {
         if (compact) return; // D13's compact range is covered by goldens
         if (ours[i] !== ref(t))
@@ -132,6 +136,17 @@ describe("numberLabels", () => {
     expect(numberLabels([1.235e6, 1.236e6], 1.235e6, 1.236e6, 1, "en-US")).toEqual([
       "1.235M",
       "1.236M",
+    ]);
+  });
+  test("D13: wide labels below 1e4 stay fixed; es-AR thousands compact", () => {
+    expect(numberLabels([-1000, -999], -1000, -999, 10, "en-US")).toEqual([
+      `${M}1,000.0`,
+      `${M}999.0`,
+    ]);
+    expect(numberLabels([5e5, 1e6, 1.5e6], 4e5, 1.6e6, 5, "es-AR")).toEqual([
+      `500,0${NB}k`,
+      `1,0${NB}M`,
+      `1,5${NB}M`,
     ]);
   });
   test("D13: short labels and small magnitudes stay fixed", () => {
