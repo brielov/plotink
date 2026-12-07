@@ -7,7 +7,7 @@
  */
 import { Resvg } from "@resvg/resvg-js";
 
-import { areaY, lineY, plot } from "../src/index.ts";
+import { areaY, lineY, plot, standalone } from "../src/index.ts";
 
 const values = [4, 6, 5, 8, 7, 9, 12, 10, 13, 15, 14, 18];
 const spark = (fill?: string) =>
@@ -25,8 +25,8 @@ const spark = (fill?: string) =>
   });
 
 const svg = spark();
-// Inline SVG needs no namespace; a file or <img> does (M5's standalone() will add it).
-const file = (s: string) => s.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+// Inline SVG needs no namespace; a file or <img> does: standalone() adds it (no stylesheet).
+const file = (s: string) => standalone(s, "");
 const img = (s: string) =>
   `<img alt="" width="240" height="80" src="data:image/svg+xml;utf8,${encodeURIComponent(file(s))}">`;
 const row = (color: string) =>
