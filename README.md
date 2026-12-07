@@ -156,8 +156,8 @@ Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y
   overlap; bars are never stacked.
 - **`dot(data, { x, y, r })`**: a circle per point, radius `r` (default 3), stroked like
   Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre in
-  `var(--chart-text)`, for a latest-point marker. Define `--chart-text` on the page (your
-  background colour, usually), or the centre paints black.
+  `var(--chart-surface)`, for a latest-point marker. `stylesheet` defines `--chart-surface`
+  (white, or near-black in dark mode); set it to your page background if that differs.
 - **`ruleX(values)`, `ruleY(values)`**: lines across the plot at each value; the values
   join their scale's domain (`ruleY([0])` keeps 0 in view).
 

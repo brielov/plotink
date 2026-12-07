@@ -56,7 +56,7 @@ describe("dot", () => {
     expect(c[0]!.rest).toMatch(/^ fill="red" mask="url\(#[^"]+\)"$/);
     expect(c[1]!.r).toBe(4);
     expect(c[2]!.r).toBeCloseTo(1.6, 5);
-    expect(c[2]!.rest).toBe(' fill="var(--chart-text)"');
+    expect(c[2]!.rest).toBe(' fill="var(--chart-surface)"');
     expect(svg.match(/<radialGradient /g)!.length).toBe(1);
   });
 

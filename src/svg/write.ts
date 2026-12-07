@@ -33,9 +33,14 @@ function entity(c: string): string {
   return ENTITY[c]!;
 }
 
+/** Replaces the characters XML forbids with U+FFFD (for CDATA, which takes no escapes). */
+export function scrub(value: string): string {
+  return value.replace(FORBIDDEN, REPLACEMENT);
+}
+
 /** Escapes character data. CR is written as a reference so a parser keeps it. */
 export function escapeText(value: string): string {
-  return value.replace(FORBIDDEN, REPLACEMENT).replace(TEXT, entity);
+  return scrub(value).replace(TEXT, entity);
 }
 
 /**
@@ -43,7 +48,7 @@ export function escapeText(value: string): string {
  * because a parser normalizes the literal characters to spaces.
  */
 export function escapeAttr(value: string): string {
-  return value.replace(FORBIDDEN, REPLACEMENT).replace(ATTR, entity);
+  return scrub(value).replace(ATTR, entity);
 }
 
 /**

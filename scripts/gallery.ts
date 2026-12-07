@@ -30,7 +30,7 @@ body { font: 14px system-ui, sans-serif; margin: 2rem; }
 .sparks .chart-line { stroke: currentColor; }
 .sparks th { text-align: left; font-weight: normal; padding-right: 1rem; }
 .chart-stretch { height: 32px; }
-:root { --chart-text: #fff; }
+:root { --chart-surface: #fff; }
 </style>
 <h1>charts-svg gallery</h1>
 ${panels}

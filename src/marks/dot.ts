@@ -2,7 +2,7 @@
  * `dot(data, { x, y })`: a circle per defined point. Plot's defaults: no fill, a
  * currentColor stroke of width 1.5, radius 3; a fill that is not none-ish turns the
  * default stroke off. `glow` adds a halo of radius 3r under the radial alpha mask and an
- * inner dot in `var(--chart-text)` (D11, D-M3-5).
+ * inner dot in `var(--chart-surface)`, the page background (D11, D-M3-5, D-M5-3).
  */
 
 import { defined } from "../engine/scale.ts";
@@ -64,7 +64,7 @@ export function dot<T>(data: Iterable<T>, options: DotOptions<T>): Mark {
         const at = `cx="${num(px[i]!)}" cy="${num(py[i]!)}"`;
         if (mask) out += `<circle ${at} r="${num(3 * r)}" fill="${halo}" mask="${mask}"/>`;
         out += `<circle ${at} r="${num(r)}"${paint}/>`;
-        if (mask) out += `<circle ${at} r="${num(CORE * r)}" fill="var(--chart-text)"/>`;
+        if (mask) out += `<circle ${at} r="${num(CORE * r)}" fill="var(--chart-surface)"/>`;
       }
       return out ? `<g ${cls}>${out}</g>` : "";
     },
