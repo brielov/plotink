@@ -160,14 +160,12 @@ class Monotone implements Emitter {
   }
   private segment(t0: number, t1: number): void {
     const dx = (this.x1 - this.x0) / 3;
-    this.p.bezierCurveTo(
-      this.x0 + dx,
-      this.y0 + dx * t0,
-      this.x1 - dx,
-      this.y1 - dx * t1,
-      this.x1,
-      this.y1,
-    );
+    let c0 = dx * t0;
+    let c1 = dx * t1;
+    // A sub-normal x gap overflows a tangent to ±Infinity while dx · t stays bounded; d3
+    // writes NaN there. Draw that (sub-pixel) segment straight instead.
+    if (!Number.isFinite(c0) || !Number.isFinite(c1)) c0 = c1 = (this.y1 - this.y0) / 3;
+    this.p.bezierCurveTo(this.x0 + dx, this.y0 + c0, this.x1 - dx, this.y1 - c1, this.x1, this.y1);
   }
 }
 

@@ -264,3 +264,28 @@ describe("acceptance fixes (M2)", () => {
     expect(plot({ ...base, font: { metrics: ok }, marks: [lineY([1, 2])] })).toContain("<svg");
   });
 });
+
+test("every curve draws finite paths when a pixel gap is sub-normal (data never throws)", async () => {
+  const { areaY, lineChart } = await import("../src/index.ts");
+  for (const gap of [Number.MIN_VALUE, 1e-320, 1e-310, 1e-300]) {
+    const xs = [
+      [0, gap, 1, 2], // at the start
+      [0, 1, 1 + gap, 2], // in the middle
+      [0, 1, 2 - gap, 2], // at the end
+    ];
+    for (const x of xs) {
+      const data = x.map((v, i) => ({ x: v, y: [1, 0, 0.5, 2][i]! }));
+      for (const curve of ["linear", "monotone-x"] as const) {
+        const svgs = [
+          plot({ width: 640, height: 240, marks: [line(data, { x: "x", y: "y", curve })] }),
+          plot({ width: 640, height: 240, marks: [areaY(data, { x: "x", y: "y", curve })] }),
+        ];
+        for (const svg of svgs) {
+          expect(svg).toContain("<path");
+          expect(svg).not.toMatch(/NaN|Infinity/);
+        }
+      }
+      expect(lineChart(data, { width: 640, height: 240, x: "x", y: "y" })).not.toMatch(/NaN|Infinity/);
+    }
+  }
+});
