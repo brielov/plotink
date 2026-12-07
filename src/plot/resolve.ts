@@ -131,7 +131,8 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
     d.forEach((v) => finiteValue(`${axis}.domain`, v));
     if (isDate(d[0]) !== isDate(d[1])) fail(`${axis}.domain must not mix numbers and Dates`);
     if (axis === "y" && isDate(d[0])) unsupported("a utc y scale");
-    if (o.type === "log" && (isDate(d[0]) || !(+d[0]! > 0 && +d[1]! > 0))) {
+    if (o.type === "log" && isDate(d[0])) fail(`${axis}.domain of a log scale must be numbers`);
+    if (o.type === "log" && !(+d[0]! > 0 && +d[1]! > 0)) {
       badNumber(`${axis}.domain of a log scale must be numbers > 0`);
     }
   }
@@ -311,10 +312,15 @@ function labelsFor(
   });
 }
 
-/** The labels that show: a "" label (an unlabelled log tick) is no label. */
+/** Whether a label shows: one whose lines are all "" (an unlabelled log tick) is no label. */
+function visible(label: readonly string[]): boolean {
+  return label.some((line) => line !== "");
+}
+
+/** How many labels show. */
 function shown(labels: Labels): number {
   let n = 0;
-  for (const l of labels) if (l[0] !== "") n++;
+  for (const l of labels) if (visible(l)) n++;
   return n;
 }
 
@@ -412,7 +418,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     // y boxes: [Y − F/2, Y + F/2], ≥ F/2 apart. They are always inside the viewBox: ticks
     // lie in [0, IH], and top and bottom are ≥ F/2 while the y axis is on.
     const yOk = (ticks: readonly number[], labels: Labels) => {
-      const at = ticks.filter((_, i) => labels[i]![0] !== "");
+      const at = ticks.filter((_, i) => visible(labels[i]!));
       const ys = project(at, yScale).sort((a, b) => a - b);
       for (let i = 1; i < ys.length; i++) if (ys[i]! - ys[i - 1]! < 1.5 * fontSize) return false;
       return true;

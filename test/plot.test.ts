@@ -251,6 +251,23 @@ describe("log scale", () => {
     expect(seen).toEqual(want);
   });
 
+  test('a label is missing only when all its lines are ""', () => {
+    const days = Array.from({ length: 40 }, (_, i) => ({
+      t: new Date(Date.UTC(2024, 0, 1 + i * 10)),
+      v: i,
+    }));
+    const svg = check(
+      plot({
+        width: 720,
+        height: 260,
+        marks: [line(days, { x: "t", y: "v" })],
+        x: { tickFormat: (_v, i) => (i % 2 ? "\nsecond" : "") },
+      }),
+    );
+    expect(svg).toContain(">second</tspan>");
+    expect(svg).not.toMatch(/<text class="chart-tick"[^>]*><\/text>/);
+  });
+
   test("nice extends to whole decades", () => {
     const r = resolve({
       width: 400,
@@ -266,6 +283,9 @@ describe("log scale", () => {
       "charts-svg: y.domain of a log scale must be numbers > 0",
     );
     expect(() => log({ y: { type: "log", domain: [-10, -1] } })).toThrow(RangeError);
+    expect(() =>
+      log({ x: { type: "log", domain: [new Date(1), new Date(2)] }, y: { type: "log" } }),
+    ).toThrow(TypeError);
     expect(() => log({ y: { type: "log", zero: true } })).toThrow(
       "charts-svg: y.zero cannot apply to a log scale",
     );
