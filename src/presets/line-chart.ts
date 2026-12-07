@@ -5,7 +5,7 @@
 
 import { fail } from "../errors.ts";
 import { areaY } from "../marks/area.ts";
-import { checkIterable } from "../marks/channel.ts";
+import { rows } from "../marks/channel.ts";
 import type { Channel } from "../marks/channel.ts";
 import { dot } from "../marks/dot.ts";
 import { line } from "../marks/line.ts";
@@ -44,12 +44,12 @@ export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): s
     { ...SHARED, x: "channel", y: "channel", color: "string", log: "boolean" },
     ["width", "height", "x", "y"],
   );
-  checkIterable(data, "lineChart data");
-  const rows = Array.from(data);
+  // Read once (a plain array in place), shared by the area and the line.
+  const d = rows(data, "lineChart");
   const { x, y, color, log } = o;
-  const subject = line(rows, { x, y, curve: "monotone-x", stroke: color, strokeWidth: 1.75 });
+  const subject = line(d, { x, y, curve: "monotone-x", stroke: color, strokeWidth: 1.75 });
   const marks: Mark[] = [
-    areaY(rows, {
+    areaY(d, {
       x,
       y,
       baseline: "frame",
