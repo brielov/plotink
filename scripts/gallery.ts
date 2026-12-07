@@ -34,5 +34,5 @@ if (process.argv.includes("--serve")) {
     port: 4517,
     fetch: () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }),
   });
-  console.log(`gallery: serving on ${server.url}`);
+  console.log(`gallery: serving on ${server.url.href}`);
 }
