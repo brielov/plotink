@@ -34,6 +34,12 @@ function data(r: () => number): (number | null)[] {
   });
 }
 
+/** A positive domain from 5e-324 to 1.79e308, either order. */
+function logPair(r: () => number): [number, number] {
+  const at = () => (r() < 0.05 ? 5e-324 : Math.min(1.79e308, 10 ** (-320 + r() * 628)));
+  return [at(), at()];
+}
+
 /** The y domain Plot would use, built independently: explicit or extent, then zero. */
 function yDomain(
   values: readonly (number | null)[],
@@ -61,13 +67,31 @@ function yDomain(
  */
 function expectDrawable(values: readonly (number | null)[], o: PlotOptions): boolean {
   const y = o.y ?? {};
-  const d = yDomain(values, y);
+  const log = y.type === "log";
+  // On log, data ≤ 0 is missing (D20).
+  const d = yDomain(log ? values.filter((v) => v !== null && v > 0) : values, y);
   if (d === undefined) return false;
   const innerHeight = o.height - 16 - (o.font!.size! + 14);
-  const scale = d3s.scaleLinear().domain(d).range([innerHeight, 0]);
-  if (y.nice) scale.nice(y.nice === true ? 10 : y.nice);
+  let scale: (v: number) => number;
+  if (log) {
+    const s = d3s.scaleLog().domain(d);
+    // D-M3-8: a nice bound that overflows (or underflows) keeps its value.
+    if (y.nice)
+      s.domain(
+        s
+          .copy()
+          .nice()
+          .domain()
+          .map((v, i) => (v > 0 && v < Infinity ? v : d[i]!)),
+      );
+    scale = s.range([innerHeight, 0]);
+  } else {
+    const s = d3s.scaleLinear().domain(d).range([innerHeight, 0]);
+    if (y.nice) s.nice(y.nice === true ? 10 : y.nice);
+    scale = s;
+  }
   const ok = (v: number | null) => {
-    if (!Number.isFinite(v)) return false;
+    if (!Number.isFinite(v) || (log && !(v! > 0))) return false;
     const p = scale(v!);
     return Number.isFinite(p) && Math.abs(p) < 1e9;
   };
@@ -91,11 +115,18 @@ test(
         locale: r() < 0.5 ? "en-US" : "es-AR",
         font: { size: fontSize },
         x: r() < 0.2 ? { grid: true } : {},
-        y: {
-          nice: r() < 0.5 ? true : r() < 0.5 ? 5 : undefined,
-          domain: r() < 0.2 ? domain(r) : undefined,
-          zero: r() < 0.2 ? true : undefined,
-        },
+        y:
+          r() < 0.25
+            ? {
+                type: "log",
+                nice: r() < 0.5 ? true : undefined,
+                domain: r() < 0.2 ? logPair(r) : undefined,
+              }
+            : {
+                nice: r() < 0.5 ? true : r() < 0.5 ? 5 : undefined,
+                domain: r() < 0.2 ? domain(r) : undefined,
+                zero: r() < 0.2 ? true : undefined,
+              },
         marks: [lineY(values)],
       };
       const where = `seed ${SEED} case ${c}: ${JSON.stringify({ ...options, marks: values.map(String) })}`;

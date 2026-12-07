@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { measure, sans } from "../src/engine/metrics.ts";
-import { lineY, plot } from "../src/index.ts";
+import { line, lineY, plot } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { assertWellFormed, parseXml } from "./oracles/xml.ts";
@@ -216,11 +216,77 @@ describe("I1: determinism", () => {
   });
 });
 
+describe("log scale", () => {
+  const growth = Array.from({ length: 50 }, (_, i) => 3 * 1.2 ** i);
+  const log = (o: Partial<PlotOptions> = {}) =>
+    plot({ width: 400, height: 300, marks: [lineY(growth)], y: { type: "log" }, ...o });
+
+  test("renders labelled decades; unlabelled ticks keep their grid line but write no text", () => {
+    const svg = check(log());
+    const texts = [...svg.matchAll(/<text class="chart-tick"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts).not.toContain("");
+    const r = resolve({ width: 400, height: 300, marks: [lineY(growth)], y: { type: "log" } })!;
+    expect(r.y.labels.some((l) => l[0] === "")).toBe(true);
+    expect(svg.match(/class="chart-grid"/g)?.length).toBe(r.y.ticks.length);
+  });
+
+  test("data ≤ 0 is missing, and all-missing data draws nothing", () => {
+    const svg = check(
+      plot({ width: 400, height: 300, marks: [lineY([0, -1, 10, 100])], y: { type: "log" } }),
+    );
+    expect(svg).toMatch(/<path class="chart-line"/);
+    expect(plot({ width: 400, height: 300, marks: [lineY([0, -1, -5])], y: { type: "log" } })).toBe(
+      "",
+    );
+  });
+
+  test("tickFormat is called only for labelled ticks, with the index over all ticks", () => {
+    const seen: [number, string][] = [];
+    log({ y: { type: "log", tickFormat: (_v, i, d) => (seen.push([i, d]), `${d}%`) } });
+    const r = resolve({ width: 400, height: 300, marks: [lineY(growth)], y: { type: "log" } })!;
+    const want = r.y.labels.flatMap((l, i) =>
+      l[0] === "" ? [] : [[i, l[0]!] as [number, string]],
+    );
+    expect(seen).toEqual(want);
+  });
+
+  test("nice extends to whole decades", () => {
+    const r = resolve({
+      width: 400,
+      height: 300,
+      marks: [lineY([3, 450])],
+      y: { type: "log", nice: true },
+    })!;
+    expect(r.y.domain).toEqual([1, 1000]);
+  });
+
+  test("errors: a domain bound ≤ 0, zero, and a time channel", () => {
+    expect(() => log({ y: { type: "log", domain: [0, 10] } })).toThrow(
+      "charts-svg: y.domain of a log scale must be numbers > 0",
+    );
+    expect(() => log({ y: { type: "log", domain: [-10, -1] } })).toThrow(RangeError);
+    expect(() => log({ y: { type: "log", zero: true } })).toThrow(
+      "charts-svg: y.zero cannot apply to a log scale",
+    );
+    const dates = [
+      { t: new Date(0), v: 1 },
+      { t: new Date(1e10), v: 2 },
+    ];
+    expect(() =>
+      plot({
+        width: 400,
+        height: 300,
+        marks: [line(dates, { x: "t", y: "v" })],
+        x: { type: "log" },
+      }),
+    ).toThrow("charts-svg: a time channel cannot use the log x scale");
+  });
+});
+
 describe("option coverage", () => {
   const unsupported: [string, Partial<PlotOptions>][] = [
     ["a function description", { description: () => "x" }],
-    ["x.type log", { x: { type: "log" } }],
-    ["y.type", { y: { type: "log" } }],
     ["a utc y scale", { y: { type: "utc" } }],
     ["a Date y domain", { y: { domain: [new Date(0), new Date(1)] } }],
     ["stretch", { stretch: true }],
@@ -311,7 +377,14 @@ describe("option coverage", () => {
     expect(resolve({ ...goal, marks: [lineY(series), baseline] })!.y.domain[0]).toBe(0);
     expect(
       resolve({ ...goal, marks: [lineY(series), baseline], y: { zero: false } })!.y.domain[0],
-    ).toBe(5);
+    ).toBe(0); // Plot's stack: the baseline's 0 is data, so zero: false keeps it
+    const empty: Mark = {
+      ...baseline,
+      channels: {
+        y: { scale: "y", kind: "number", values: new Float64Array([NaN]), baseline: "zero" },
+      },
+    };
+    expect(resolve({ ...goal, marks: [lineY(series), empty] })!.y.domain[0]).toBe(0);
     expect(resolve({ ...goal, marks: [lineY([0, 87])], y: { nice: true } })!.y.domain).toEqual([
       0, 90,
     ]);

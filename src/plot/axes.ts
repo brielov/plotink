@@ -34,6 +34,7 @@ export function axes(r: Resolved): string {
   if (r.y.labels.length > 0) {
     out += `<g class="chart-axis chart-axis-y" font-size="${font}" ${TEXT_PAINT} text-anchor="end">`;
     r.y.labels.forEach((label, i) => {
+      if (label[0] === "") return;
       out += `<text class="chart-tick" x="-8" y="${num(ys[i]!)}" dy="0.32em">${escapeText(label[0]!)}</text>`;
     });
     out += "</g>";
@@ -42,6 +43,7 @@ export function axes(r: Resolved): string {
     const y = num(r.innerHeight + 8);
     out += `<g class="chart-axis chart-axis-x" font-size="${font}" ${TEXT_PAINT} text-anchor="middle">`;
     r.x.labels.forEach(([line1, line2], i) => {
+      if (line1 === "") return;
       const x = num(r.x.anchors[i]!);
       const second =
         line2 === undefined ? "" : `<tspan x="${x}" dy="1em">${escapeText(line2)}</tspan>`;

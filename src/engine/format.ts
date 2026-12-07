@@ -148,3 +148,30 @@ export function numberLabels(
 export function cacheSize(): number {
   return cache.size;
 }
+
+/** The fewest significant digits (1–17) that write `t` exactly. */
+function exactDigits(t: number): number {
+  for (let p = 1; p < 17; p++) if (+t.toPrecision(p) === t) return p;
+  return 17;
+}
+
+/**
+ * Labels for log ticks (D-M3-1): d3's label selection (`labelled`; the rest get ""),
+ * rendered by Intl at each tick's fewest exact significant digits (d3 trims to exact), so
+ * linear-fallback ticks such as 1005 keep their digits. Compact from 1e4; scientific below
+ * 1e-4 or from 1e15, where plain digits would run to hundreds of characters. Ticks are
+ * positive.
+ */
+export function logLabels(
+  ticks: readonly number[],
+  labelled: readonly boolean[],
+  locale: string,
+): string[] {
+  return ticks.map((t, i) => {
+    if (!labelled[i]) return "";
+    const notation = t < 1e-4 || t >= 1e15 ? "scientific" : t >= 1e4 ? "compact" : "standard";
+    return minus(
+      numberFormat(locale, { notation, maximumSignificantDigits: exactDigits(t) }).format(t),
+    );
+  });
+}

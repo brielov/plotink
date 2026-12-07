@@ -134,6 +134,9 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     { length: n },
     (_, i) => lo + ((hi - lo) * i) / (n - 1) + (r() - 0.5) * (hi - lo) * 0.1,
   );
+  // Log scales: data ≤ 0 is missing; unlabelled minor ticks write no text (CP2).
+  const yLog = r() < 0.25;
+  let xLog = false;
   let mark;
   let xMag = n;
   if (time) {
@@ -152,6 +155,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     xMag = plain ? n : Infinity;
     const rows = ys.map((v, i) => ({ x: x0 + ((x1 - x0) * i) / (n - 1), v }));
     mark = r() < 0.5 ? lineY(ys) : line(rows, { x: "x", y: "v" });
+    xLog = r() < 0.2;
     if (mark.kind === "lineY") xMag = n;
   }
   const options: PlotOptions = {
@@ -161,6 +165,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     locale: ["en-US", "es-AR", "de-DE"][Math.floor(r() * 3)],
     margin,
     x: {
+      type: xLog ? "log" : undefined,
       axis: xAxisOff ? false : undefined,
       nice: r() < 0.3 ? true : undefined,
       // A random two-line tickFormat exercises the L = 2 path on any scale type.
@@ -168,6 +173,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
         r() < 0.1 ? (_v: unknown, i: number) => (i % 2 ? `t${i}\nline ${i}` : `${i}`) : undefined,
     },
     y: {
+      type: yLog ? "log" : undefined,
       axis: yAxisOff ? false : undefined,
       nice: r() < 0.5 ? true : undefined,
       // Explicit arrays (thinned by every k-th value), dense enough to need thinning.
@@ -186,6 +192,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
   const roomy = height - 16 - (14 + 2 * font) >= 2 * font;
   const liveness =
     roomy &&
+    !xLog &&
     !xAxisOff &&
     !margin &&
     font <= 16 &&

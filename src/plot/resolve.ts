@@ -3,8 +3,9 @@
  * markup is written. Internal; tests import it to check layout directly.
  */
 
-import { numberLabels, resolveLocale } from "../engine/format.ts";
+import { logLabels, numberLabels, resolveLocale } from "../engine/format.ts";
 import { linearScale, nice as niceDomain, ticks as linearTicks } from "../engine/linear.ts";
+import { logLabelled, logNice, logScale, logTicks } from "../engine/log.ts";
 import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
 import { defined } from "../engine/scale.ts";
@@ -73,7 +74,7 @@ export interface ResolvedScale {
   readonly grid: boolean;
 }
 
-type ScaleType = "linear" | "utc";
+type ScaleType = "linear" | "utc" | "log";
 
 export interface Resolved {
   readonly width: number;
@@ -117,7 +118,7 @@ function finiteValue(name: string, v: unknown): number {
 }
 
 function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
-  const allowed = axis === "x" ? ["linear", "utc"] : ["linear"];
+  const allowed = axis === "x" ? ["linear", "utc", "log"] : ["linear", "log"];
   if (o.type !== undefined && !allowed.includes(o.type)) unsupported(`${axis}.type "${o.type}"`);
   checkFinite(`${axis}.ticks`, Array.isArray(o.ticks) ? undefined : o.ticks);
   if (Array.isArray(o.ticks)) o.ticks.forEach((t) => finiteValue(`${axis}.ticks`, t));
@@ -130,7 +131,11 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
     d.forEach((v) => finiteValue(`${axis}.domain`, v));
     if (isDate(d[0]) !== isDate(d[1])) fail(`${axis}.domain must not mix numbers and Dates`);
     if (axis === "y" && isDate(d[0])) unsupported("a utc y scale");
+    if (o.type === "log" && (isDate(d[0]) || !(+d[0]! > 0 && +d[1]! > 0))) {
+      badNumber(`${axis}.domain of a log scale must be numbers > 0`);
+    }
   }
+  if (o.type === "log" && o.zero === true) fail(`${axis}.zero cannot apply to a log scale`);
   if (typeof o.nice === "number") checkFinite(`${axis}.nice`, o.nice);
 }
 
@@ -171,10 +176,9 @@ function extent(
   marks: readonly Mark[],
   scale: "x" | "y",
   type: ScaleType | undefined,
-): { lo: number; hi: number; zero: boolean; time: boolean } | undefined {
+): { lo: number; hi: number; time: boolean } | undefined {
   let lo = Infinity;
   let hi = -Infinity;
-  let zero = false;
   let time = false;
   let bound = false;
   for (const m of marks) {
@@ -184,34 +188,43 @@ function extent(
         if (type !== undefined) fail(`a string channel cannot use the ${type} ${scale} scale`);
         unsupported("a band scale");
       }
+      if (c.kind === "time" && type === "log")
+        fail(`a time channel cannot use the log ${scale} scale`);
       bound = true;
       if (c.kind === "time") time = true;
-      if (c.baseline === "zero") zero = true;
+      // A zero baseline is a real 0 in the data (Plot's implicit stackY gives y1 = 0, even
+      // for rows with no y), so it joins the extent; on log it adds nothing (D20).
+      if (c.baseline === "zero" && type !== "log" && c.values.length > 0) {
+        lo = Math.min(lo, 0);
+        hi = Math.max(hi, 0);
+      }
+      // On log, data ≤ 0 is missing (D20); the bound stays NaN-free.
+      const floor = type === "log" ? 0 : -Infinity;
       // Index loop: for…of over a typed array is ~16× slower in JSC (perf-log, M1 guard).
       const values = c.values;
       for (let i = 0; i < values.length; i++) {
         const v = values[i]!;
-        if (!Number.isFinite(v)) continue;
+        if (!(v > floor && v < Infinity)) continue;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
     }
   }
   if (!bound) return undefined;
-  return { lo, hi, zero, time };
+  return { lo, hi, time };
 }
 
 function domainOf(
   o: ScaleOptions,
   type: ScaleType,
-  e: { lo: number; hi: number; zero: boolean },
+  e: { lo: number; hi: number },
 ): [number, number] {
   const d: [number, number] = o.domain ? [+o.domain[0]!, +o.domain[1]!] : [e.lo, e.hi];
   // d3-scale's scaleUtc rounds numeric domain values to whole milliseconds.
   if (type === "utc") [d[0], d[1]] = [Math.round(d[0]), Math.round(d[1])];
-  // Plot: an explicit `zero` applies to any domain; a zero baseline only to an inferred one.
-  // The endpoint nearer zero becomes 0, so the domain keeps its direction.
-  if (o.zero === true || (!o.domain && e.zero && o.zero !== false)) {
+  // Plot: an explicit `zero` applies to any domain (a zero baseline is already in the
+  // extent). The endpoint nearer zero becomes 0, so the domain keeps its direction.
+  if (type !== "log" && o.zero === true) {
     const min = Math.min(d[0], d[1]);
     const max = Math.max(d[0], d[1]);
     if (min > 0 || max < 0) {
@@ -220,6 +233,7 @@ function domainOf(
     }
   }
   if (!o.nice) return d;
+  if (type === "log") return logNice(d);
   const count = o.nice === true ? 10 : o.nice;
   // d3's nice keeps a domain whose span overflows as it is, so this stays finite.
   return type === "utc" ? utcNice(d, count) : niceDomain(d, count);
@@ -257,7 +271,12 @@ function tickValues(
     const inside = [...new Set(o.ticks.map(Number))].filter((t) => t >= lo && t <= hi);
     return inside.sort((a, b) => (d[1] < d[0] ? b - a : a - b));
   }
-  const ticks = type === "utc" ? utcTicks(d[0], d[1], count) : linearTicks(d[0], d[1], count);
+  const ticks =
+    type === "utc"
+      ? utcTicks(d[0], d[1], count)
+      : type === "log"
+        ? logTicks(d[0], d[1], count)
+        : linearTicks(d[0], d[1], count);
   return ticks.filter(Number.isFinite);
 }
 
@@ -278,14 +297,30 @@ function labelsFor(
   const base: Labels =
     type === "utc"
       ? timeLabels(ticks, locale).map((l) => l.slice(0, lines))
-      : numberLabels(ticks, d[0], d[1], count, locale).map((l) => [l]);
+      : type === "log"
+        ? logLabels(ticks, logLabelled(d, ticks, count), locale).map((l) => [l])
+        : numberLabels(ticks, d[0], d[1], count, locale).map((l) => [l]);
   if (!o.tickFormat) return base;
   return ticks.map((t, i) => {
+    // Plot hands tickFormat to d3's log tickFormat, which skips unlabelled ticks.
+    if (type === "log" && base[i]![0] === "") return [""];
     const value = type === "utc" ? new Date(t) : t;
     const parts = String(o.tickFormat!(value, i, base[i]!.join("\n"))).split("\n");
     if (lines < 2 || parts.length === 1) return [parts.join(" ")];
     return [parts[0]!, parts.slice(1).join(" ")];
   });
+}
+
+/** The labels that show: a "" label (an unlabelled log tick) is no label. */
+function shown(labels: Labels): number {
+  let n = 0;
+  for (const l of labels) if (l[0] !== "") n++;
+  return n;
+}
+
+/** The scale for a resolved type. */
+function scaleOf(type: ScaleType, d: readonly [number, number], range: [number, number]): Scale {
+  return type === "log" ? logScale(d, range) : linearScale(d, range, type);
 }
 
 /** The tick count: the option, Plot's count of 10 for an explicit array, or the hint. */
@@ -303,8 +338,9 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const xo = options.x ?? {};
   const yo = options.y ?? {};
   if (marks.length === 0) return undefined;
-  // validate() admits only linear and utc so far.
+  // validate() admits only linear, utc and log so far.
   const xTypeOption = xo.type as ScaleType | undefined;
+  const yType: ScaleType = yo.type === "log" ? "log" : "linear";
   const ex = extent(marks, "x", xTypeOption);
   const ey = extent(marks, "y", yo.type as ScaleType | undefined);
   const bound = [ex, ey].filter((e) => e !== undefined);
@@ -330,7 +366,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   if (height - top - bottomFor(xo.axis !== false ? 1 : 0) <= 0 || width - minLeft - right <= 0) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
-  const yDomain: [number, number] = ey ? domainOf(yo, "linear", ey) : [0, 1];
+  const yDomain: [number, number] = ey ? domainOf(yo, yType, ey) : [0, 1];
   const xDomain: [number, number] = ex ? domainOf(xo, xType, ex) : [0, 1];
   const measureLine = (text: string) => measure(text, fontSize, metrics);
 
@@ -353,7 +389,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     for (let round = 0; ; round++) {
       const labels = labelsFor(o, type, d, ticks, count, locale, lines);
       // Never a single label: under two, the axis shows none (degrade rule).
-      if (ok(ticks, labels)) return { ticks, labels: ticks.length < 2 ? [] : labels };
+      if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
       if (Array.isArray(o.ticks)) {
@@ -372,17 +408,18 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   function attempt(lines: number): Resolved | undefined {
     const bottom = bottomFor(lines);
     const innerHeight = height - top - bottom;
-    const yScale = linearScale(yDomain, [innerHeight, 0]);
+    const yScale = scaleOf(yType, yDomain, [innerHeight, 0]);
     // y boxes: [Y − F/2, Y + F/2], ≥ F/2 apart. They are always inside the viewBox: ticks
     // lie in [0, IH], and top and bottom are ≥ F/2 while the y axis is on.
-    const yOk = (ticks: readonly number[]) => {
-      const ys = project(ticks, yScale).sort((a, b) => a - b);
+    const yOk = (ticks: readonly number[], labels: Labels) => {
+      const at = ticks.filter((_, i) => labels[i]![0] !== "");
+      const ys = project(at, yScale).sort((a, b) => a - b);
       for (let i = 1; i < ys.length; i++) if (ys[i]! - ys[i - 1]! < 1.5 * fontSize) return false;
       return true;
     };
     // An axis without labels has nothing to fit: its grid keeps the hinted ticks.
     const yFit = ey
-      ? fit(yo, "linear", yDomain, innerHeight / 35, 1, yAxis ? yOk : () => true)
+      ? fit(yo, yType, yDomain, innerHeight / 35, 1, yAxis ? yOk : () => true)
       : { ticks: [], labels: [] };
     let yLabels = yAxis ? yFit.labels : [];
     let labelWidth = 0;
@@ -396,7 +433,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       else yLabels = [];
     }
     const innerWidth = width - left - right;
-    const xScale = linearScale(xDomain, [0, innerWidth], xType);
+    const xScale = scaleOf(xType, xDomain, [0, innerWidth]);
     // x boxes share X′ per tick, clamped into the viewBox (and right of the y labels when
     // a big font makes the bottom y label reach the x band); rows ≥ F/2 apart.
     const lo = fontSize > 16 && yLabels.length > 0 ? 0 : -left;
@@ -419,7 +456,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         let edge = -Infinity;
         for (const i of order) {
           const text = labels[i]![row];
-          if (text === undefined) continue;
+          if (text === undefined || text === "") continue;
           const half = measureLine(text) / 2;
           if (at[i]! - half - edge < fontSize / 2) return false;
           edge = at[i]! + half;
