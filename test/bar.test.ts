@@ -147,15 +147,54 @@ describe("barY", () => {
     expect(labels(months)).toEqual(["Jan 2024", "Feb", "Jan 2025"]);
   });
 
-  test("band thinning follows the explicit-array rule from every ceil(n / hint)-th band", () => {
+  test("band labels: every key, as Plot; on collision, thinned by the explicit-array rule", () => {
     const long = Array.from({ length: 37 }, (_, i) => ({
       k: `a long category ${String(i).padStart(3, "0")}`,
       v: i,
     }));
-    // hint 600 − margins over 80 gives k0 = 6: [0, 6, …, 36]; every 2nd of those fits.
+    // 37 long labels cannot all fit at 600: every 2nd, 3rd, 5th, 8th, then 13th band.
     expect(
       resolve({ width: 600, height: 200, marks: [barY(long, { x: "k", y: "v" })] })!.x.ticks,
-    ).toEqual([0, 12, 24, 36]);
+    ).toEqual([0, 13, 26]);
+    // Twelve short keys fit at 720: every one is labelled (Plot), not every ceil(12 / 8.3)-th.
+    const months = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+    const m = resolve({
+      width: 720,
+      height: 260,
+      marks: [
+        barY(
+          months.map((k) => ({ k, v: 1 })),
+          { x: "k", y: "v" },
+        ),
+      ],
+    })!;
+    expect(m.x.ticks.length).toBe(12);
+    // A numeric ticks picks every ceil(n / ticks)-th key.
+    const t = resolve({
+      width: 720,
+      height: 260,
+      x: { ticks: 4 },
+      marks: [
+        barY(
+          months.map((k) => ({ k, v: 1 })),
+          { x: "k", y: "v" },
+        ),
+      ],
+    })!;
+    expect(t.x.ticks).toEqual([0, 3, 6, 9]);
   });
 
   test("the §Chart kinds bars call: two marks on disjoint index keys, inner padding 0.2", () => {
@@ -231,7 +270,7 @@ describe("barY", () => {
     );
     expect(labels).toEqual(centres);
     expect(grid).toEqual(centres);
-    expect(r.x.anchors).toEqual(centres);
+    expect(r.x.anchors.map((x) => Math.round(x * 100) / 100)).toEqual(centres);
   });
 
   test("drawable before any scale: some row has a defined key and y", () => {

@@ -306,7 +306,6 @@ describe("log scale", () => {
 
 describe("option coverage", () => {
   const unsupported: [string, Partial<PlotOptions>][] = [
-    ["a function description", { description: () => "x" }],
     ["a utc y scale", { y: { type: "utc" } }],
     ["a Date y domain", { y: { domain: [new Date(0), new Date(1)] } }],
   ];

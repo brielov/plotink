@@ -157,6 +157,12 @@ describe("stretch", () => {
     expect(() => plot(spark([lineY([1, 2]), dot([1, 2], {})]))).toThrow(
       "charts-svg: dot cannot be used in a stretch plot",
     );
+    // Options decide it, not data: an empty or undefined dot throws too.
+    for (const d of [[], [null]]) {
+      expect(() => plot(spark([dot(d, {})]))).toThrow(
+        "charts-svg: dot cannot be used in a stretch plot",
+      );
+    }
   });
 
   test("no zero line either, though the data crosses 0", () => {
@@ -192,7 +198,8 @@ describe("inset", () => {
     expect([...p]).toEqual([r.innerHeight - 6, 6]);
     const band = resolve({ ...size, marks: [barY([1, 2])], x: { inset: 20, padding: 0 } })!;
     band.x.scale.project(Float64Array.of(0), p);
-    expect(p[0]).toBe(20);
+    // Rounded in absolute pixels (Plot): the start lands on a whole pixel past the margin.
+    expect(p[0]! + band.margin.left).toBe(Math.round(band.margin.left + 20));
   });
 
   test("stretch keeps marks inside through inset", () => {

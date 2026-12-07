@@ -209,6 +209,17 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     } catch (e) {
       const axis = /charts-svg: ([xy])\.inset/.exec(String(e))?.[1] as "x" | "y" | undefined;
       if (axis === undefined) break; // the main loop owns every other error
+      // Independently of resolve: the plan's least extents. A rejection below them is a bug.
+      const top = Math.max(margin?.top ?? 16, yAxisOff ? 0 : font / 2);
+      const room = yAxisOff ? 0 : font / 2;
+      const bottom = Math.max(margin?.bottom ?? 0, xAxisOff ? room : 14 + 2 * font);
+      const least =
+        axis === "x"
+          ? width - (yAxisOff ? (margin?.left ?? 0) : Math.max(0.4 * width, margin?.left ?? 0)) - 16
+          : height - top - bottom;
+      const inset = options[axis]!.inset!;
+      if (2 * inset < least)
+        throw new Error(`${axis}.inset ${inset} rejected under ${least}: ${String(e)}`);
       options[axis] = { ...options[axis], inset: undefined };
     }
   }

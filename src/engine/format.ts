@@ -180,3 +180,37 @@ export function logLabels(
 export function exactLabel(v: number, locale: string): string {
   return minus(numberFormat(locale, { maximumSignificantDigits: exactDigits(v) }).format(v));
 }
+
+/**
+ * The description formatters (architecture §Accessibility): dates in `dateStyle: "medium"`
+ * (UTC); numbers, x and y alike, at the y tick precision + 2 in fixed notation, or compact
+ * with 3 significant digits on a log y or when the y ticks are in D13's compact range. A
+ * missing value (nullish, NaN, ±Infinity, an invalid Date) prints "".
+ */
+export function valueFormatters(
+  yTicks: readonly number[],
+  yLog: boolean,
+  locale: string,
+): { x(v: number | Date): string; y(v: number): string } {
+  const step = yTicks.length > 1 ? Math.abs(yTicks[1]! - yTicks[0]!) : Number.NaN;
+  const p = precisionFixed(step);
+  const tick = fixed(locale, p);
+  let widest = 0;
+  let largest = 0;
+  for (const t of yTicks) {
+    widest = Math.max(widest, tick.format(t).length);
+    largest = Math.max(largest, Math.abs(t));
+  }
+  const f =
+    yLog || (widest > 7 && largest >= 1e4)
+      ? numberFormat(locale, { notation: "compact", maximumSignificantDigits: 3 })
+      : fixed(locale, Math.min(100, p + 2));
+  const number = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) ? minus(f.format(v)) : "";
+  const date = dateFormat(locale, { dateStyle: "medium" });
+  return {
+    x: (v) =>
+      v instanceof Date ? (Number.isFinite(v.getTime()) ? date.format(v) : "") : number(v),
+    y: number,
+  };
+}

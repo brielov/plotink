@@ -3,8 +3,9 @@
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
 d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-> Status: early development (milestone 2 of 6). `plot` with `line` and `lineY`, linear
-> and UTC time scales. The API below is what works today.
+> Status: early development (milestone 3 of 6). `plot` with `line`, `lineY`, `areaY`,
+> `barY`, `dot`, `ruleX` and `ruleY`; linear, UTC time, log and band scales. The API below
+> is what works today.
 
 Not published to npm. Once tagged, install from GitHub pinned to a tag:
 
@@ -41,8 +42,9 @@ const svg = plot({
   returns `""`, so you can skip the figure. Bad options throw errors starting
   `charts-svg: `; data never throws.
 - Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
-  text colour of its container. Classes (`chart`, `chart-line`, `chart-grid`, `chart-zero`,
-  `chart-axis`, `chart-tick`) let you restyle it.
+  text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
+  `chart-dot`, `chart-rule`, `chart-grid`, `chart-zero`, `chart-axis`, `chart-tick`,
+  `chart-stretch`) let you restyle it.
 
 ### `plot(options)`
 
@@ -51,24 +53,40 @@ const svg = plot({
 | `width`, `height` | Size in viewBox units (CSS px at design size). Required. |
 | `marks` | Array of marks, drawn in order. |
 | `label` | Accessible name (`role="img"`); without it the chart is `aria-hidden`. |
-| `description` | Text for `<desc>`, or `false`. |
+| `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). |
 | `x`, `y` | Scale options, below. |
 | `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. |
 | `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
 | `margin` | `{ top, right, bottom, left }` floors. |
+| `stretch` | For sparklines: margins 0, no axes or grid, `preserveAspectRatio="none"` and strokes that keep their width as the chart stretches to its box. `dot` is not allowed. |
 | `className`, `id` | Extra root class; prefix for def ids. |
 
-Scale options (`x`, `y`): `type` (`"linear"` or `"utc"`; time scales are x only so far),
-`domain` (`[min, max]`, numbers or Dates), `nice` (`true` or a tick count), `zero`,
-`ticks` (a count hint, or an explicit array of numbers or Dates), `tickFormat(value, index,
-defaultLabel)`, `axis`, `grid`. Defaults follow Observable Plot: the domain is the data's
-extent, there is no `nice`, and the grid is on for y and off for x.
+Scale options (`x`, `y`): `type` (`"linear"` or `"log"`; x also `"utc"` and `"band"`),
+`domain` (`[min, max]`, numbers or Dates; a band x takes the list of keys), `nice` (`true`
+or a tick count), `zero`, `inset` (pixels kept clear at both ends of the range), `ticks` (a
+count hint, or an explicit array), `tickFormat(value, index, defaultLabel)`, `axis`, `grid`;
+on a band x also `padding`, `paddingInner` (0–1) and `paddingOuter` (≥ 0), default 0.1.
+Defaults follow Observable Plot: the domain is the data's extent, there is no `nice`, and
+the grid is on for y and off for x. An inset at least half the smallest plot the options
+can give throws a `RangeError`, whatever the data.
 
-- **Scale type** is inferred as in Plot: an explicit `type`, then a Date `domain`, then
-  `"utc"` if any x channel holds Dates, else `"linear"`. Numbers on a utc scale are epoch
-  milliseconds. Strings (and booleans) are categorical, which arrives with band scales
-  (milestone 3); until then they throw "a band scale is not supported yet". Pass Dates, not
-  date strings: unlike Plot, a string channel on an explicit utc scale is an error.
+- **Scale type** is inferred as in Plot: an explicit `type`, then `"band"` when a `barY`
+  is on x, then a Date `domain`, then `"utc"` if any x channel holds Dates, else
+  `"linear"`. Numbers on a utc scale are epoch milliseconds. Strings (and booleans) are
+  categorical: they draw as `barY` keys; on other marks they throw "not supported yet".
+  Pass Dates, not date strings: a string channel on an explicit utc scale is an error, as
+  is a number or Date channel on a band scale, or keys of mixed kinds.
+- **Band axes** label each key at its band's centre: strings as written, numbers in your
+  locale, Dates as one-line time labels (`1 Jan`, `2`, …). Keys are sorted (numbers and
+  Dates ascending, strings by code point) unless you pass a `domain` list. As in Plot every
+  key is labelled; when the labels collide they are thinned to every k-th key, and a
+  numeric `ticks` picks every ceil(n / ticks)-th. Bars are pixel-aligned when that wastes
+  at most 30 px (Plot's rule).
+- **Log scales** take positive domains only (a bound ≤ 0 throws); non-positive values are
+  missing. Ticks and their labels follow d3's (`1`, `2`, `5`, `10`…, thinned to the
+  labelled ones), printed exactly, compact from 10,000 (`10K`) and scientific below 1e-4
+  or from 1e15. `tickFormat` is called only for labelled ticks. A `barY` or `areaY` on log
+  rises from the frame bottom.
 - **Time ticks and labels** are d3's UTC ticks with Plot's labels, rendered by `Intl` in
   your `locale`: `Jan`, `Feb`… with the year on a second line at the first tick and where
   it changes; days with the month; hours with the date. Unlike Plot, minute ticks put the
@@ -108,18 +126,50 @@ plot({ ..., font: { size: 12, metrics: yourTable } });
 
 Several font files give the per-glyph maximum, safe for whichever the browser picks.
 
-### `line(data, { x, y, ...style })`
+### Marks
 
-A line through each datum's `(x, y)`, in data order. `x` and `y` are field names or
-functions `(d, i) => value`; `data` is read once. x may be numbers or Dates; y is
-coerced like `lineY`. Missing values (null, undefined, NaN, invalid Dates) break the line.
+Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y`, `y1`,
+`y2`) are field names or functions `(d, i) => value`. Missing values (null, undefined, NaN,
+±Infinity, invalid Dates) are gaps. Style options, from Plot: `stroke`, `fill`,
+`strokeWidth`, `strokeOpacity`, `fillOpacity`, `strokeDasharray`, `opacity`, `className`.
 
-### `lineY(values, style?)`
+- **`line(data, { x, y, curve })`**: a line through each `(x, y)`, in data order. x may be
+  numbers or Dates. `curve` is `"linear"` (default), `"monotone-x"` or `"step-after"`, as
+  d3-shape draws them.
+- **`lineY(values, options?)`**: a line through `(index, value)`. Values are coerced like
+  Plot's (`Number(x)`): an empty string becomes 0, not a gap, so map `""` to `null` first
+  if your CSV uses it for missing values.
+- **`areaY(data, { x, y })`** fills from y = 0 to y (0 joins the y domain, as Plot's
+  stack does), or **`{ x, y1, y2 }`** between two edges. `baseline: "frame"` fills to the
+  plot's bottom instead; `fade: true` fades the fill from opaque at the top to clear at
+  the bottom. Takes `curve`.
+- **`barY(data, { x, y })`**: one bar per datum on a band x, from 0 to y (negative bars go
+  down). With numbers alone, `barY([3, 5, 2])` uses the index as x. Rows sharing a key
+  overlap; bars are never stacked.
+- **`dot(data, { x, y, r })`**: a circle per point, radius `r` (default 3), stroked like
+  Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre in
+  `var(--chart-text)`, for a latest-point marker.
+- **`ruleX(values)`, `ruleY(values)`**: lines across the plot at each value; the values
+  join their scale's domain (`ruleY([0])` keeps 0 in view).
 
-A line through `(index, value)`. Values are coerced like Plot's (`Number(x)`), and
-`null`, `undefined` and `NaN` break the line. As in Plot, an empty string
-becomes 0, not a gap: map `""` to `null` first if your CSV uses it for missing values. Style: `stroke`, `strokeWidth`,
-`strokeOpacity`, `strokeDasharray`, `opacity`, `className`.
+```ts
+// A band chart, in one call: a corridor, its midline, a value line and the latest point.
+plot({
+  width: 720, height: 260, label: "Rate", y: { inset: 6 },
+  marks: [
+    areaY(d, { x: "date", y1: "lower", y2: "upper", fillOpacity: 0.1 }),
+    line(d, { x: "date", y: (r) => (r.lower + r.upper) / 2, strokeDasharray: "2 4" }),
+    line(d, { x: "date", y: "rate", curve: "monotone-x" }),
+    dot([d.at(-1)], { x: "date", y: "rate", glow: true, fill: "currentColor" }),
+  ],
+  description: (f) => `Rate ${f.y(last.rate)} on ${f.x(last.date)}.`,
+});
+```
+
+**Description formatters.** A function `description` receives `f.x(value)` and
+`f.y(value)`: Dates as `Jan 5, 2024` (UTC, in your locale), numbers at two more decimals
+than the y ticks, or compact (`12.3M`) on a log y or when the y labels are compact. A
+missing value prints `""`.
 
 ## Development
 

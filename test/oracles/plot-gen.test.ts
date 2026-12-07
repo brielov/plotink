@@ -367,7 +367,16 @@ test(
       const ix = options.x!.inset ?? 0;
       const iy = options.y!.inset ?? 0;
       const p = new Float64Array(2);
-      if (layout.x.scale.type !== "band") {
+      if (layout.x.scale.type === "band") {
+        // Bands stay inside the inset range: the first starts at or after it, the last ends before.
+        const n = (layout.x.domain[1] as number) + 1;
+        const ends = new Float64Array(2);
+        layout.x.scale.project(Float64Array.of(0, n - 1), ends);
+        const bw = layout.x.scale.bandwidth;
+        // Rounding moves a band by under a pixel (d3 rounds start and bandwidth).
+        if (!(ends[0]! >= ix - 1 && ends[1]! + bw <= layout.innerWidth - ix + 1 && bw >= 0))
+          throw new Error(`band range ${ends.join()} + ${bw} at ${where}`);
+      } else {
         layout.x.scale.project(Float64Array.from(layout.x.domain), p);
         const xOk =
           layout.x.domain[0] === layout.x.domain[1]

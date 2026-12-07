@@ -96,6 +96,8 @@ export interface Resolved {
   readonly innerWidth: number;
   readonly innerHeight: number;
   readonly fontSize: number;
+  /** The resolved locale (D18). */
+  readonly locale: string;
   /** Margins 0, no axes or grid; the SVG stretches to its box (§Stretch). */
   readonly stretch: boolean;
   readonly x: ResolvedScale;
@@ -181,7 +183,7 @@ function validate(o: PlotOptions): void {
     if (o[k] !== undefined && typeof o[k] !== "string") fail(`${k} must be a string`);
   }
   if (!["undefined", "string", "boolean", "function"].includes(typeof o.description)) {
-    fail("description must be a string or false");
+    fail("description must be a string, false or a function");
   }
   if (!Array.isArray(o.marks)) fail("marks must be an array");
   o.marks.forEach((m, i) => {
@@ -189,6 +191,10 @@ function validate(o: PlotOptions): void {
       fail(`marks[${i}] is not a mark`);
     }
   });
+  // Options only, so data never decides it: a dot's circles cannot stretch.
+  if (o.stretch === true && o.marks.some((m) => m.kind === "dot")) {
+    fail("dot cannot be used in a stretch plot");
+  }
   positive("width", o.width);
   positive("height", o.height);
   if (o.font?.size !== undefined) positive("font.size", o.font.size);
@@ -198,7 +204,6 @@ function validate(o: PlotOptions): void {
     if (v !== undefined && v < 0) badNumber(`margin.${k} must be ≥ 0`);
   }
   if (o.id !== undefined && !ID.test(o.id)) fail(`id must match ${String(ID)}`);
-  if (typeof o.description === "function") unsupported("a function description");
   checkScaleOptions("x", o.x ?? {});
   checkScaleOptions("y", o.y ?? {});
 }
@@ -353,13 +358,15 @@ function tickValues(
 ): number[] {
   if (band) {
     // Band ticks are domain indices: an explicit array names keys; otherwise every k-th
-    // band from the first, with k = ceil(n / count). `fit` thins either as an explicit array.
+    // band from the first (every band unless `ticks` is a count). `fit` thins either as an
+    // explicit array when labels collide.
     if (Array.isArray(o.ticks)) {
       const wanted = new Set(o.ticks.map((t) => (isDate(t) ? t.getTime() : t)));
       return band.keys.flatMap((k, i) => (wanted.has(k) ? [i] : []));
     }
+    // Plot labels every key of a band axis; a numeric `ticks` picks every k-th instead.
     const n = band.keys.length;
-    const k = Math.max(1, Math.ceil(n / Math.max(count, 1e-9)));
+    const k = typeof o.ticks === "number" ? Math.max(1, Math.ceil(n / Math.max(count, 1e-9))) : 1;
     return Array.from({ length: Math.ceil(n / k) }, (_, i) => i * k);
   }
   if (Array.isArray(o.ticks)) {
@@ -480,8 +487,6 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const metrics = options.font?.metrics ?? sans;
   const locale = resolveLocale(options.locale);
   const stretch = options.stretch === true;
-  if (stretch && marks.some((mk) => mk.kind === "dot"))
-    fail("dot cannot be used in a stretch plot");
   // Under stretch: margins 0, no axes, no grid (§Stretch).
   const m = stretch ? { top: 0, right: 0, bottom: 0, left: 0 } : (options.margin ?? {});
   const xAxisOn = !stretch && xo.axis !== false;
@@ -560,7 +565,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
-      // Band ticks thin as an explicit array too, from every ceil(n / hint)-th band (§Band axes).
+      // Band ticks thin as an explicit array too, from every band (§Band axes, amended CP7).
       if (Array.isArray(o.ticks) || bk) {
         const k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
         next = all.filter((_, i) => i % k === 0);
@@ -603,13 +608,18 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     }
     const innerWidth = width - left - right;
     const xScale = band
-      ? bandScale(band.keys.length, [insetX, innerWidth - insetX], {
-          paddingInner: xo.paddingInner ?? xo.padding ?? 0.1,
-          paddingOuter: xo.paddingOuter ?? xo.padding ?? 0.1,
-          align: 0.5,
-          // A stretched viewBox scales every pixel, so rounding there buys nothing.
-          round: stretch ? false : undefined,
-        })
+      ? bandScale(
+          band.keys.length,
+          [left + insetX, left + innerWidth - insetX],
+          {
+            paddingInner: xo.paddingInner ?? xo.padding ?? 0.1,
+            paddingOuter: xo.paddingOuter ?? xo.padding ?? 0.1,
+            align: 0.5,
+            // A stretched viewBox scales every pixel, so rounding there buys nothing.
+            round: stretch ? false : undefined,
+          },
+          left,
+        )
       : scaleOf(xType as Exclude<ScaleType, "band">, xDomain, [insetX, innerWidth - insetX]);
     // Ticks sit at band centres (start + bandwidth / 2); continuous scales have bandwidth 0.
     const centre = xScale.bandwidth / 2;
@@ -695,6 +705,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       innerWidth,
       innerHeight,
       fontSize,
+      locale,
       stretch,
       x: {
         scale: xScale,

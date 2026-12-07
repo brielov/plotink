@@ -1,6 +1,6 @@
 /** Render-time workloads. Median of repeated runs after warm-up; results go to docs/perf-log.md. */
-import { line, lineY, plot } from "../src/index.ts";
-import type { Mark } from "../src/index.ts";
+import { areaY, barY, line, lineY, plot } from "../src/index.ts";
+import type { Mark, PlotOptions } from "../src/index.ts";
 
 function series(n: number): number[] {
   return Array.from(
@@ -30,25 +30,52 @@ const year = series(365);
 const yearRows = daily(365);
 const fifteenRows = daily(5475);
 const large = series(100_000);
-// Data is generated outside the timing; the timed run builds the mark and renders, as a
+const spark = series(30);
+const bars = series(500).map((v, i) => ({ i, v: v - 1000 }));
+// Data is generated outside the timing; the timed run builds the marks and renders, as a
 // server does per request.
-const workloads: [name: string, mark: () => Mark, runs: number, size?: [number, number]][] = [
-  ["typical: 365 points, 720×260", () => lineY(year), 200],
+const at =
+  (marks: () => Mark[], width = 720, height = 260) =>
+  (): PlotOptions => ({
+    width,
+    height,
+    marks: marks(),
+  });
+const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
+  ["typical: 365 points, 720×260", at(() => [lineY(year)]), 200],
   [
     "typical utc: 365 Date rows, 720×260 (target < 1 ms)",
-    () => line(yearRows, { x: "date", y: "sell" }),
+    at(() => [line(yearRows, { x: "date", y: "sell" })]),
     200,
   ],
   [
     "utc 15-year daily: 5475 Date rows, 800×320 (recorded only)",
-    () => line(fifteenRows, { x: "date", y: "sell" }),
+    at(() => [line(fifteenRows, { x: "date", y: "sell" })], 800, 320),
     50,
-    [800, 320],
   ],
-  ["large: 100k points, 720×260 (unthinned until M4)", () => lineY(large), 20],
+  ["large: 100k points, 720×260 (unthinned until M4)", at(() => [lineY(large)]), 20],
+  [
+    "sparkline: 30 points, 120×32, stretch (target < 0.1 ms)",
+    () => ({
+      width: 120,
+      height: 32,
+      stretch: true,
+      y: { inset: 2 },
+      marks: [
+        areaY(spark, { baseline: "frame", fade: true, curve: "monotone-x" }),
+        lineY(spark, { curve: "monotone-x", strokeWidth: 1.5 }),
+      ],
+    }),
+    1000,
+  ],
+  [
+    "bars: 500 bars, 720×260 (recorded only until M4)",
+    at(() => [barY(bars, { x: "i", y: "v" })]),
+    200,
+  ],
 ];
-for (const [name, mark, runs, [width, height] = [720, 260]] of workloads) {
-  const ms = median(() => plot({ width, height, marks: [mark()] }), runs, Math.ceil(runs / 10));
-  const bytes = plot({ width, height, marks: [mark()] }).length;
+for (const [name, options, runs] of workloads) {
+  const ms = median(() => plot(options()), runs, Math.ceil(runs / 10));
+  const bytes = plot(options()).length;
   console.log(`${name}: ${ms.toFixed(3)} ms median, ${bytes} B output`);
 }

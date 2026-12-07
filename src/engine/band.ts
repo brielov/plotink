@@ -26,8 +26,17 @@ function roundError(n: number, extent: number, o: BandOptions): number {
   return (step - Math.floor(step)) * m;
 }
 
-/** d3's band scale over `n` keys on `range`; `project` maps domain indices to band starts. */
-export function bandScale(n: number, range: readonly [number, number], o: BandOptions): Band {
+/**
+ * d3's band scale over `n` keys on `range`; `project` maps domain indices to band starts,
+ * less `origin`. Rounding works on `range` as given, so pass the absolute range (the inner
+ * one plus the left margin) and the margin as `origin` for pixel-aligned bars, as Plot.
+ */
+export function bandScale(
+  n: number,
+  range: readonly [number, number],
+  o: BandOptions,
+  origin = 0,
+): Band {
   const [r0, r1] = range;
   const reverse = r1 < r0;
   let start = reverse ? r1 : r0;
@@ -42,7 +51,7 @@ export function bandScale(n: number, range: readonly [number, number], o: BandOp
     bandwidth = Math.round(bandwidth);
   }
   const starts = new Float64Array(n);
-  for (let i = 0; i < n; i++) starts[reverse ? n - 1 - i : i] = start + step * i;
+  for (let i = 0; i < n; i++) starts[reverse ? n - 1 - i : i] = start + step * i - origin;
   return {
     type: "band",
     bandwidth,

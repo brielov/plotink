@@ -3,6 +3,7 @@
  * SVG string, or "" when nothing is drawable.
  */
 
+import { valueFormatters } from "./engine/format.ts";
 import type { RenderContext } from "./marks/mark.ts";
 import { axes } from "./plot/axes.ts";
 import { resolve } from "./plot/resolve.ts";
@@ -70,9 +71,15 @@ export function plot(options: PlotOptions): string {
   if (r.stretch) svg += ` preserveAspectRatio="none"`;
   svg += ` class="${cls}"`;
   svg += label ? ` role="img" aria-label="${label}">` : ` aria-hidden="true">`;
-  if (typeof options.description === "string" && options.description) {
-    svg += `<desc>${escapeText(options.description)}</desc>`;
-  }
+  const d = options.description;
+  // A function gets the description formatters; its result goes through String().
+  const desc =
+    typeof d === "function"
+      ? String(d(valueFormatters(r.y.ticks, r.y.scale.type === "log", r.locale)))
+      : typeof d === "string"
+        ? d
+        : "";
+  if (desc) svg += `<desc>${escapeText(desc)}</desc>`;
   if (defs.length > 0) svg += `<defs>${defs.join("")}</defs>`;
   svg += `<g transform="translate(${num(r.margin.left)},${num(r.margin.top)})">${body}</g></svg>`;
 

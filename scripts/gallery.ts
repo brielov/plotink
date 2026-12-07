@@ -9,7 +9,7 @@ const panels = fixtures
     const width = /viewBox="0 0 (\d+(?:\.\d+)?)/.exec(out)?.[1];
     const svg = !out
       ? '<p><em>empty ("")</em></p>'
-      : width
+      : width && out.startsWith("<svg")
         ? `<div style="max-width:${width}px">${out}</div>`
         : out;
     return `<section><h2>${escape(title)}</h2><div class="pair"><div class="light">${svg}</div><div class="dark">${svg}</div></div></section>`;
@@ -27,6 +27,10 @@ body { font: 14px system-ui, sans-serif; margin: 2rem; }
 .chart { width: 100%; height: auto; display: block; font-family: system-ui, sans-serif; }
 .chart-line { stroke: #0969da; }
 .dark .chart-line { stroke: #4493f8; }
+.sparks .chart-line { stroke: currentColor; }
+.sparks th { text-align: left; font-weight: normal; padding-right: 1rem; }
+.chart-stretch { height: 32px; }
+:root { --chart-text: #fff; }
 </style>
 <h1>charts-svg gallery</h1>
 ${panels}
