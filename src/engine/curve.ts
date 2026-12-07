@@ -4,11 +4,12 @@
  * exactly as d3-shape's `line()` and `area()` do, so the path data is d3's.
  */
 
+import { num } from "../svg/write.ts";
 import { defined } from "./scale.ts";
 
 export type Curve = "linear" | "monotone-x" | "step-after";
 
-/** d3-path, writing coordinates rounded to two decimals (`digits(2)`). */
+/** d3-path, writing coordinates through `num` (two decimals, as `digits(2)`). */
 class Path {
   d = "";
   private open = false;
@@ -27,10 +28,8 @@ class Path {
   }
 }
 
-/** d3-path's `digits(2)` rounding; inputs are defined, so the result is finite. */
-function r(v: number): number {
-  return Math.round(v * 100) / 100;
-}
+/** d3-path's `digits(2)` rounding is the writer's `num`, with its non-finite guard. */
+const r = num;
 
 /** d3-shape's curve protocol. `line` is d3's `_line`: 0/1 inside an area, NaN outside. */
 interface Emitter {

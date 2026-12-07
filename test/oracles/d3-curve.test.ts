@@ -93,7 +93,10 @@ test("I7: monotone-x control points stay within their segment's y-range (sorted 
       x[i] = xv;
       y[i] = r() < 0.3 ? (y[i - 1] ?? 0) : r() * 500;
     }
-    const d = linePath("monotone-x", x, y);
+    // The line, and an area's top edge (the same emitter entered with line = 0).
+    const area = areaPath("monotone-x", x, y, new Float64Array(n).fill(600));
+    // n ≥ 3: the top edge is M and C segments only; its first L starts the bottom edge.
+    const d = c % 2 ? linePath("monotone-x", x, y) : area.slice(0, area.indexOf("L"));
     let prev: [number, number] | undefined = [
       Math.round(x[0]! * 100) / 100,
       Math.round(y[0]! * 100) / 100,

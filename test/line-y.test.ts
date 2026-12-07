@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import * as d3 from "d3-shape";
 
+import { linePath } from "../src/engine/curve.ts";
 import { linearScale } from "../src/engine/linear.ts";
 import { defined } from "../src/engine/scale.ts";
 import { lineY } from "../src/marks/line-y.ts";
@@ -119,6 +120,13 @@ describe("lineY", () => {
     const step = lineY([0, 2, 1], { curve: "step-after" }).render(ctx(3, 0, 2));
     expect(step).not.toMatch(/ d="[^"]*C/);
     expect(step.match(/L/g)?.length).toBe(4); // two steps, each a horizontal and a vertical
+    // The mark hands its curve to the engine unchanged.
+    const k = ctx(4, 0, 3);
+    const px = new Float64Array(4);
+    const py = new Float64Array(4);
+    k.x.project(Float64Array.from([0, 1, 2, 3]), px);
+    k.y.project(Float64Array.from([0, 2, 1, 3]), py);
+    expect(pathOf(smooth)).toBe(linePath("monotone-x", px, py));
   });
 
   test("style numbers are written exactly", () => {
