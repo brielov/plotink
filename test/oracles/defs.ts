@@ -15,7 +15,7 @@ export function checkDefs(svg: string): void {
   );
   for (const r of refs) if (!ids.has(r)) throw new Error(`url(#${r}) names no def`);
   for (const id of ids) if (!refs.has(id)) throw new Error(`def ${id} is never referenced`);
-  const bare = defs.replace(/url\(#[^)]+\)/g, "url()").replace(/ id="[^"]+"/g, "");
+  const bare = defs.replace(/url\(#[^)]+\)/g, "url()").replace(/ (?:id|href)="[^"]+"/g, "");
   const colour =
     /currentColor|var\(|stop-color|#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?:fill|stroke)="(?!url\(\))/i;
   const hit = colour.exec(bare);

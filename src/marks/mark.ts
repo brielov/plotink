@@ -83,6 +83,17 @@ export function checkStroke(style: StrokeStyle): void {
   for (const k of ["strokeWidth", "strokeOpacity", "opacity"] as const) checkFinite(k, style[k]);
 }
 
+/**
+ * y = 0 in inner coordinates, clamped into the frame (D-M3-7); the frame bottom where y(0)
+ * is NaN, as on log (D20). The bottom of bars and of areas with `y`.
+ */
+export function zeroLine(ctx: RenderContext): number {
+  const zero = new Float64Array(1);
+  ctx.y.project(new Float64Array(1), zero);
+  const y = zero[0]!;
+  return Number.isNaN(y) ? ctx.height : Math.min(Math.max(y, 0), ctx.height);
+}
+
 /** The curve option, validated; "linear" when unset. */
 export function checkCurve(curve: unknown): Curve {
   if (curve === undefined) return "linear";
@@ -105,12 +116,17 @@ export function checkFill(style: FillStyle): void {
   }
 }
 
+/** Plot's `isNoneish`: no colour given, or "none" in any case and spacing. */
+export function noneish(colour: string | undefined): boolean {
+  return colour === undefined || /^\s*none\s*$/i.test(colour);
+}
+
 /**
  * A filled mark's paint, in fixed order: fill, fill-opacity, then the stroke attributes if a
- * stroke is given. As in Plot, a given stroke turns the default fill off.
+ * stroke is given. As in Plot, a stroke that is not none-ish turns the default fill off.
  */
 export function fillAttrs(style: FillStyle, defaultFill: string): string {
-  const fill = style.fill ?? (style.stroke !== undefined ? "none" : defaultFill);
+  const fill = style.fill ?? (noneish(style.stroke) ? defaultFill : "none");
   let out = ` fill="${escapeAttr(fill)}"`;
   if (style.fillOpacity !== undefined) out += ` fill-opacity="${style.fillOpacity}"`;
   if (style.stroke !== undefined) {

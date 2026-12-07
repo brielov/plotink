@@ -120,6 +120,10 @@ describe("areaY", () => {
 
   test("paint follows Plot: fill currentColor; a given stroke turns the default fill off", () => {
     expect(areaY([1, 2], {}).render(ctx(2, 0, 2))).toMatch(/ fill="currentColor"\/>$/);
+    // Plot's isNoneish: a "none" stroke is no stroke, so the default fill stays.
+    expect(areaY([1, 2], { stroke: " None " }).render(ctx(2, 0, 2))).toMatch(
+      / fill="currentColor" stroke=" None "/,
+    );
     const stroked = areaY([1, 2], { stroke: "red" }).render(ctx(2, 0, 2));
     expect(stroked).toMatch(/ fill="none" stroke="red" stroke-width="1"\/>$/);
     const both = areaY([1, 2], { fill: "blue", fillOpacity: 0.2, className: "band" }).render(

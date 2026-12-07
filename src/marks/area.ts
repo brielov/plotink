@@ -11,7 +11,7 @@ import { fail, unsupported } from "../errors.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
 import type { Channel, NumberChannel } from "./channel.ts";
 import { fadeMask } from "./defs.ts";
-import { checkCurve, checkFill, classAttr, fillAttrs, hasRun } from "./mark.ts";
+import { checkCurve, checkFill, classAttr, fillAttrs, hasRun, zeroLine } from "./mark.ts";
 import type { ChannelData, FillStyle, Mark, RenderContext } from "./mark.ts";
 
 export interface AreaOptions<T> extends FillStyle {
@@ -68,23 +68,10 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
       ctx.x.project(xs, px);
       ctx.y.project(tops, pt);
       if (bottoms) ctx.y.project(bottoms, pb);
-      else pb.fill(bottomEdge(ctx, baseline));
+      else pb.fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
       if (!hasRun([px, pt, pb], 2, defined)) return "";
       const mask = options.fade ? ` mask="${fadeMask(ctx)}"` : "";
       return `<path ${cls} d="${areaPath(curve, px, pt, pb)}"${paint}${mask}/>`;
     },
   };
-}
-
-/**
- * The bottom edge with `y`: the frame bottom (`ctx.height`, inset not subtracted) with
- * `baseline: "frame"` or on log, where y(0) is NaN; else y(0) clamped into the frame
- * (D-M3-7).
- */
-function bottomEdge(ctx: RenderContext, baseline: "zero" | "frame"): number {
-  if (baseline === "frame") return ctx.height;
-  const zero = new Float64Array(1);
-  ctx.y.project(new Float64Array(1), zero);
-  const y = zero[0]!;
-  return Number.isNaN(y) ? ctx.height : Math.min(Math.max(y, 0), ctx.height);
 }
