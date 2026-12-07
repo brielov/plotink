@@ -11,7 +11,7 @@ import { dot } from "../marks/dot.ts";
 import { line } from "../marks/line.ts";
 import type { Mark } from "../marks/mark.ts";
 import { plot } from "../plot.ts";
-import { checkOptions, given, lastPresent, plotFields } from "./options.ts";
+import { SHARED, checkOptions, given, lastPresent, plotFields } from "./options.ts";
 import type { PresetOptions } from "./options.ts";
 
 export interface LineChartOptions<T> extends PresetOptions {
@@ -28,7 +28,7 @@ export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): s
   const o = checkOptions(
     "lineChart",
     options,
-    { x: "channel", y: "channel", color: "string", log: "boolean" },
+    { ...SHARED, x: "channel", y: "channel", color: "string", log: "boolean" },
     ["width", "height", "x", "y"],
   );
   checkIterable(data, "lineChart data");
@@ -65,6 +65,9 @@ export interface SeriesInput {
   label?: string;
 }
 
+/** A series entry's own fields; other keys (an `id` from a record) are ignored. */
+const SERIES = { data: "object", color: "string", label: "string" } as const;
+
 export interface MultiLineChartOptions extends PresetOptions {
   /** Appended to each y tick label, e.g. `"%"`. */
   suffix?: string;
@@ -78,18 +81,16 @@ export function multiLineChart(
   series: readonly SeriesInput[],
   options: MultiLineChartOptions,
 ): string {
-  const o = checkOptions("multiLineChart", options, { suffix: "string" }, ["width", "height"]);
+  const o = checkOptions("multiLineChart", options, { ...SHARED, suffix: "string" }, [
+    "width",
+    "height",
+  ]);
   if (!Array.isArray(series)) fail("multiLineChart series must be an array");
   const marks: Mark[] = [];
   const lasts: [string, unknown][] = [];
   for (let n = 0; n < series.length; n++) {
     const s: unknown = series[n];
-    checkOptions(
-      `multiLineChart series[${n}]`,
-      s,
-      { data: "object", color: "string", label: "string" },
-      ["data"],
-    );
+    checkOptions(`multiLineChart series[${n}]`, s, SERIES, ["data"]);
     const { data, color, label } = s as SeriesInput;
     if (!Array.isArray(data)) fail(`multiLineChart series[${n}] data must be an array`);
     const stroke = given("stroke", color);

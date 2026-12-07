@@ -4,6 +4,7 @@
  */
 
 import { fail } from "../errors.ts";
+import { toNumber } from "../marks/channel.ts";
 import type { Channel } from "../marks/channel.ts";
 import type { PlotOptions } from "../plot/resolve.ts";
 
@@ -43,7 +44,10 @@ function is(kind: Kind, v: unknown): boolean {
   }
 }
 
-const SHARED: Readonly<Record<string, Kind>> = {
+type Fields = Readonly<Record<string, Kind>>;
+
+/** The shared preset fields, checked and passed to `plot()` as they are. */
+export const SHARED: Fields = {
   width: "number",
   height: "number",
   label: "string",
@@ -55,18 +59,18 @@ const SHARED: Readonly<Record<string, Kind>> = {
 };
 
 /**
- * Checks `o` is an object whose listed fields have their kinds; `required` fields must be
- * present. Returns `o` for chaining.
+ * Checks `o` is an object whose `fields` have their kinds (other keys are ignored);
+ * `required` fields must be present. Returns `o` for chaining.
  */
 export function checkOptions<O>(
   name: string,
   o: O,
-  fields: Readonly<Record<string, Kind>>,
+  fields: Fields,
   required: readonly string[] = [],
 ): O {
   if (typeof o !== "object" || o === null) fail(`${name} options must be an object`);
   const rec = o as Record<string, unknown>;
-  for (const [field, kind] of Object.entries({ ...SHARED, ...fields })) {
+  for (const [field, kind] of Object.entries(fields)) {
     const v = rec[field];
     if (v === undefined && !required.includes(field)) continue;
     if (!is(kind, v)) fail(`${name} ${field} must be ${WHAT[kind]}`);
@@ -74,10 +78,10 @@ export function checkOptions<O>(
   return o;
 }
 
-/** The shared fields that are set, ready to spread into a `plot()` call. */
-export function plotFields(o: Partial<PresetOptions>): Partial<PresetOptions> {
+/** The `shared` fields of `o` that are set, ready to spread into a `plot()` call. */
+export function plotFields(o: object, shared: Fields = SHARED): Partial<PresetOptions> {
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(SHARED)) {
+  for (const k of Object.keys(shared)) {
     const v = (o as Record<string, unknown>)[k];
     if (v !== undefined) out[k] = v;
   }
@@ -90,8 +94,8 @@ export function given<K extends string, V>(key: K, v: V | undefined): { [P in K]
 }
 
 /**
- * The last present row of `rows` for the latest-point dot: y not nullish with `Number(y)`
- * finite (> 0 on log), x not nullish with `Number(x)` finite (a valid Date or a number).
+ * The last present row of `rows` for the latest-point dot: y not nullish and finite under
+ * the channels' coercion (`toNumber`; > 0 on log), x likewise (a valid Date or a number).
  * Read through the caller's channels at the row's real index. Undefined when none.
  */
 export function lastPresent<T>(
@@ -106,10 +110,10 @@ export function lastPresent<T>(
     const d = rows[k]!;
     const yk = read(y, d, k);
     if (yk == null) continue;
-    const yn = Number(yk);
+    const yn = toNumber(yk);
     if (!Number.isFinite(yn) || (log && yn <= 0)) continue;
     const xk = read(x, d, k);
-    if (xk != null && Number.isFinite(Number(xk))) return { x: xk, y: yk };
+    if (xk != null && Number.isFinite(toNumber(xk))) return { x: xk, y: yk };
   }
   return undefined;
 }

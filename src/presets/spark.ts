@@ -10,7 +10,7 @@ import { lineY } from "../marks/line-y.ts";
 import { ruleY } from "../marks/rule.ts";
 import { plot } from "../plot.ts";
 import type { PlotOptions } from "../plot/resolve.ts";
-import { checkOptions, given, plotFields } from "./options.ts";
+import { SHARED, checkOptions, given, plotFields } from "./options.ts";
 
 export interface SparklineOptions {
   width?: number;
@@ -28,13 +28,21 @@ export type BarsOptions = SparklineOptions;
 
 type Value = number | null | undefined;
 
+/** The shared fields less `font`, which sparkline and bars do not take. */
+const { font: _font, ...FIELDS } = SHARED;
+
 function setup(name: string, values: Iterable<Value>, options: SparklineOptions) {
-  const o = checkOptions(name, options, { color: "string" });
+  const o = checkOptions(name, options, { ...FIELDS, color: "string" });
   checkIterable(values, `${name} values`);
   return {
     o,
     v: Array.from(values),
-    base: { ...plotFields(o), width: o.width ?? 120, height: o.height ?? 32, stretch: true },
+    base: {
+      ...plotFields(o, FIELDS),
+      width: o.width ?? 120,
+      height: o.height ?? 32,
+      stretch: true,
+    },
   };
 }
 

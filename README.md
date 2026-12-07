@@ -242,7 +242,9 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   `color` is the fill and stroke (default `currentColor`); `lineChart` takes `log: true`.
 - `lineChart` draws an area to the bottom, a smooth line and a glowing dot on the **last
   present point**: the last row whose y is a finite number (> 0 on `log`) and whose x is a
-  valid Date or finite number, read through your `x`/`y` at that row's index.
+  valid Date or finite number, read through your `x`/`y` at that row's index. With only one
+  such point there is no line or area, but the dot still draws: `lineChart` returns `""`
+  only when no point is present.
 - `multiLineChart` takes `{ data: { x, y }[], color?, label? }` series and draws one line
   and dot per series, in order. A series is drawn exactly when
   `line(s.data, { x: "x", y: "y" }).drawable` is true (two consecutive present points);

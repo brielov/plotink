@@ -71,8 +71,14 @@ describe("preset ≡ call", () => {
       const byFn = r() < 0.5;
       const y = byFn ? fy : ("v" as const);
       const yAt = (k: number) => (byFn ? fy(data[k]!, k) : data[k]!.v);
+      // An x that depends on the index too, kept ascending.
+      const fx = (d: Row, i: number) =>
+        d.t instanceof Date ? new Date(d.t.getTime() + i * 1000) : d.t == null ? d.t : d.t + i / 2;
+      const xFn = r() < 0.5;
+      const x = xFn ? fx : ("t" as const);
+      const xAt = (k: number) => (xFn ? fx(data[k]!, k) : data[k]!.t);
       let k = data.length - 1;
-      while (k >= 0 && !present(data[k]!.t, yAt(k), log)) k--;
+      while (k >= 0 && !present(xAt(k), yAt(k), log)) k--;
       const fill = color === undefined ? {} : { fill: color };
       const want = plot({
         width: 720,
@@ -81,7 +87,7 @@ describe("preset ≡ call", () => {
         y: { type: log ? "log" : "linear", inset: 8 },
         marks: [
           areaY(data, {
-            x: "t",
+            x,
             y,
             baseline: "frame",
             fade: true,
@@ -90,7 +96,7 @@ describe("preset ≡ call", () => {
             ...fill,
           }),
           line(data, {
-            x: "t",
+            x,
             y,
             curve: "monotone-x",
             ...(color === undefined ? {} : { stroke: color }),
@@ -98,10 +104,10 @@ describe("preset ≡ call", () => {
           }),
           ...(k < 0
             ? []
-            : [dot([{ x: data[k]!.t, y: yAt(k) }], { x: "x", y: "y", glow: true, ...fill })]),
+            : [dot([{ x: xAt(k), y: yAt(k) }], { x: "x", y: "y", glow: true, ...fill })]),
         ],
       });
-      const got = lineChart(data, { width: 720, height: 260, label, x: "t", y, color, log });
+      const got = lineChart(data, { width: 720, height: 260, label, x, y, color, log });
       expect(got).toBe(want);
     }
   });
@@ -316,6 +322,35 @@ test("bars: a zero rule only when the minimum finite value is below 0", () => {
   expect(zero([null, 2, 3])).toBe(false);
 });
 
+test("bad data values are gaps, never errors; extra series keys are ignored", () => {
+  const d = [
+    { t: 0, v: 1 },
+    { t: 1, v: 2 },
+    { t: 2, v: Symbol("y") as never },
+    { t: Symbol("x") as never, v: 3 },
+  ];
+  const svg = lineChart(d, { width: 400, height: 200, x: "t", y: "v" });
+  expect(svg).toContain("<circle");
+  const rec = { id: 3, label: "USD", data: d.map(({ t, v }) => ({ x: t, y: v })) };
+  expect(multiLineChart([rec], { width: 400, height: 200 })).toContain("chart-line");
+  // sparkline and bars take no font: one passed anyway is ignored, not checked.
+  const spark = sparkline([1, 2, 3]);
+  expect(sparkline([1, 2, 3], { font: "x" } as never)).toBe(spark);
+});
+
+test("data is read once: one-shot iterables work", () => {
+  const rowsOf = function* () {
+    for (let i = 0; i < 5; i++) yield { t: i, v: i * i };
+  };
+  const want = lineChart([...rowsOf()], { width: 400, height: 200, x: "t", y: "v" });
+  expect(lineChart(rowsOf(), { width: 400, height: 200, x: "t", y: "v" })).toBe(want);
+  const vals = function* () {
+    yield* [3, 1, 4, 1, 5];
+  };
+  expect(sparkline(vals())).toBe(sparkline([3, 1, 4, 1, 5]));
+  expect(bars(vals())).toBe(bars([3, 1, 4, 1, 5]));
+});
+
 describe("errors name the preset", () => {
   const ok = { width: 400, height: 200, x: "t", y: "v" } as const;
   const data = [{ t: 0, v: 1 }];
@@ -429,6 +464,41 @@ describe("errors name the preset", () => {
     ["bars description", () => bars([1], { description: 1 as never }), /bars description/],
     ["bars values", () => bars(null as never), /bars values/],
   ];
+  // Every shared field, on each preset that takes it.
+  const bad: Record<string, unknown> = {
+    width: "1",
+    height: "1",
+    label: 1,
+    description: 1,
+    locale: 1,
+    font: "f",
+    className: 1,
+    id: 1,
+  };
+  for (const [field, v] of Object.entries(bad)) {
+    const m = { width: 1, height: 1, [field]: v };
+    cases.push([
+      `multi ${field}`,
+      () => multiLineChart([], m as never),
+      new RegExp(`^charts-svg: multiLineChart ${field} must be`),
+    ]);
+    if (field === "font") continue;
+    cases.push([
+      `sparkline ${field}`,
+      () => sparkline([1], { [field]: v } as never),
+      new RegExp(`^charts-svg: sparkline ${field} must be`),
+    ]);
+    cases.push([
+      `bars ${field}`,
+      () => bars([1], { [field]: v } as never),
+      new RegExp(`^charts-svg: bars ${field} must be`),
+    ]);
+  }
+  cases.push([
+    "bars color",
+    () => bars([1], { color: 1 as never }),
+    /^charts-svg: bars color must be a string$/,
+  ]);
   for (const [field, call, message] of cases)
     test(field, () => {
       expect(call).toThrow(TypeError);
