@@ -47,6 +47,7 @@
   "devDependencies": {
     "@observablehq/plot": "^0.6.19",
     "@pdf-lib/standard-fonts": "^1.0.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/bun": "^1.4.5",
     "@types/d3-array": "^3.2.2",
     "@types/d3-format": "^3.0.4",
@@ -62,6 +63,7 @@
     "d3-time": "^3.1.1",
     "d3-time-format": "^4.1.1",
     "fontkit": "^3.0.0",
+    "linkedom": "^0.18.15",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "saxes": "^6.0.0"

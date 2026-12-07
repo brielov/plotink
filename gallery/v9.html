@@ -1,0 +1,172 @@
+<!doctype html><meta charset="utf-8" /><title>V9 mask spike</title>
+<style>
+  body {
+    font:
+      14px system-ui,
+      sans-serif;
+    margin: 2rem;
+  }
+  td {
+    padding: 8px;
+    width: 240px;
+  }
+  .chart {
+    width: 240px;
+    height: auto;
+    display: block;
+  }
+</style>
+<h1>V9: shared alpha masks</h1>
+<p>
+  Each row: two identical inline charts (same ids, one shared mask) coloured by the row's
+  <code>color</code>, then the chart as an &lt;img&gt; with an explicit fill. Pass: every area takes
+  its row's colour and fades to clear at the bottom.
+</p>
+<table>
+  <tr style="color: red">
+    <th>red</th>
+    <td>
+      <svg viewBox="0 0 240 80" class="chart" role="img" aria-label="Spark">
+        <defs>
+          <linearGradient id="cp00p6n-0" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-opacity="1" />
+            <stop offset="1" stop-opacity="0" />
+          </linearGradient>
+          <mask id="cp00p6n-1" mask-type="alpha" maskContentUnits="objectBoundingBox">
+            <rect width="1" height="1" fill="url(#cp00p6n-0)" />
+          </mask>
+        </defs>
+        <g transform="translate(4,4)">
+          <path
+            class="chart-area"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0L232,72C224.97,72,217.94,72,210.91,72C203.88,72,196.85,72,189.82,72C182.79,72,175.76,72,168.73,72C161.7,72,154.67,72,147.64,72C140.61,72,133.58,72,126.55,72C119.52,72,112.48,72,105.45,72C98.42,72,91.39,72,84.36,72C77.33,72,70.3,72,63.27,72C56.24,72,49.21,72,42.18,72C35.15,72,28.12,72,21.09,72C14.06,72,7.03,72,0,72Z"
+            fill="currentColor"
+            fill-opacity="0.6"
+            mask="url(#cp00p6n-1)"
+          />
+          <path
+            class="chart-line"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </g>
+      </svg>
+    </td>
+    <td>
+      <svg viewBox="0 0 240 80" class="chart" role="img" aria-label="Spark">
+        <defs>
+          <linearGradient id="cp00p6n-0" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-opacity="1" />
+            <stop offset="1" stop-opacity="0" />
+          </linearGradient>
+          <mask id="cp00p6n-1" mask-type="alpha" maskContentUnits="objectBoundingBox">
+            <rect width="1" height="1" fill="url(#cp00p6n-0)" />
+          </mask>
+        </defs>
+        <g transform="translate(4,4)">
+          <path
+            class="chart-area"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0L232,72C224.97,72,217.94,72,210.91,72C203.88,72,196.85,72,189.82,72C182.79,72,175.76,72,168.73,72C161.7,72,154.67,72,147.64,72C140.61,72,133.58,72,126.55,72C119.52,72,112.48,72,105.45,72C98.42,72,91.39,72,84.36,72C77.33,72,70.3,72,63.27,72C56.24,72,49.21,72,42.18,72C35.15,72,28.12,72,21.09,72C14.06,72,7.03,72,0,72Z"
+            fill="currentColor"
+            fill-opacity="0.6"
+            mask="url(#cp00p6n-1)"
+          />
+          <path
+            class="chart-line"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </g>
+      </svg>
+    </td>
+    <td>
+      <img
+        alt=""
+        width="240"
+        height="80"
+        src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%2080%22%20class%3D%22chart%22%20role%3D%22img%22%20aria-label%3D%22Spark%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22cdfufp-0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22cdfufp-1%22%20mask-type%3D%22alpha%22%20maskContentUnits%3D%22objectBoundingBox%22%3E%3Crect%20width%3D%221%22%20height%3D%221%22%20fill%3D%22url(%23cdfufp-0)%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20transform%3D%22translate(4%2C4)%22%3E%3Cpath%20class%3D%22chart-area%22%20d%3D%22M0%2C56C7.03%2C52%2C14.06%2C48%2C21.09%2C48C28.12%2C48%2C35.15%2C52%2C42.18%2C52C49.21%2C52%2C56.24%2C40%2C63.27%2C40C70.3%2C40%2C77.33%2C44%2C84.36%2C44C91.39%2C44%2C98.42%2C39.33%2C105.45%2C36C112.48%2C32.67%2C119.52%2C24%2C126.55%2C24C133.58%2C24%2C140.61%2C32%2C147.64%2C32C154.67%2C32%2C161.7%2C23.33%2C168.73%2C20C175.76%2C16.67%2C182.79%2C12%2C189.82%2C12C196.85%2C12%2C203.88%2C16%2C210.91%2C16C217.94%2C16%2C224.97%2C8%2C232%2C0L232%2C72C224.97%2C72%2C217.94%2C72%2C210.91%2C72C203.88%2C72%2C196.85%2C72%2C189.82%2C72C182.79%2C72%2C175.76%2C72%2C168.73%2C72C161.7%2C72%2C154.67%2C72%2C147.64%2C72C140.61%2C72%2C133.58%2C72%2C126.55%2C72C119.52%2C72%2C112.48%2C72%2C105.45%2C72C98.42%2C72%2C91.39%2C72%2C84.36%2C72C77.33%2C72%2C70.3%2C72%2C63.27%2C72C56.24%2C72%2C49.21%2C72%2C42.18%2C72C35.15%2C72%2C28.12%2C72%2C21.09%2C72C14.06%2C72%2C7.03%2C72%2C0%2C72Z%22%20fill%3D%22red%22%20fill-opacity%3D%220.6%22%20mask%3D%22url(%23cdfufp-1)%22%2F%3E%3Cpath%20class%3D%22chart-line%22%20d%3D%22M0%2C56C7.03%2C52%2C14.06%2C48%2C21.09%2C48C28.12%2C48%2C35.15%2C52%2C42.18%2C52C49.21%2C52%2C56.24%2C40%2C63.27%2C40C70.3%2C40%2C77.33%2C44%2C84.36%2C44C91.39%2C44%2C98.42%2C39.33%2C105.45%2C36C112.48%2C32.67%2C119.52%2C24%2C126.55%2C24C133.58%2C24%2C140.61%2C32%2C147.64%2C32C154.67%2C32%2C161.7%2C23.33%2C168.73%2C20C175.76%2C16.67%2C182.79%2C12%2C189.82%2C12C196.85%2C12%2C203.88%2C16%2C210.91%2C16C217.94%2C16%2C224.97%2C8%2C232%2C0%22%20fill%3D%22none%22%20stroke%3D%22red%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+      />
+    </td>
+  </tr>
+  <tr style="color: green">
+    <th>green</th>
+    <td>
+      <svg viewBox="0 0 240 80" class="chart" role="img" aria-label="Spark">
+        <defs>
+          <linearGradient id="cp00p6n-0" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-opacity="1" />
+            <stop offset="1" stop-opacity="0" />
+          </linearGradient>
+          <mask id="cp00p6n-1" mask-type="alpha" maskContentUnits="objectBoundingBox">
+            <rect width="1" height="1" fill="url(#cp00p6n-0)" />
+          </mask>
+        </defs>
+        <g transform="translate(4,4)">
+          <path
+            class="chart-area"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0L232,72C224.97,72,217.94,72,210.91,72C203.88,72,196.85,72,189.82,72C182.79,72,175.76,72,168.73,72C161.7,72,154.67,72,147.64,72C140.61,72,133.58,72,126.55,72C119.52,72,112.48,72,105.45,72C98.42,72,91.39,72,84.36,72C77.33,72,70.3,72,63.27,72C56.24,72,49.21,72,42.18,72C35.15,72,28.12,72,21.09,72C14.06,72,7.03,72,0,72Z"
+            fill="currentColor"
+            fill-opacity="0.6"
+            mask="url(#cp00p6n-1)"
+          />
+          <path
+            class="chart-line"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </g>
+      </svg>
+    </td>
+    <td>
+      <svg viewBox="0 0 240 80" class="chart" role="img" aria-label="Spark">
+        <defs>
+          <linearGradient id="cp00p6n-0" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-opacity="1" />
+            <stop offset="1" stop-opacity="0" />
+          </linearGradient>
+          <mask id="cp00p6n-1" mask-type="alpha" maskContentUnits="objectBoundingBox">
+            <rect width="1" height="1" fill="url(#cp00p6n-0)" />
+          </mask>
+        </defs>
+        <g transform="translate(4,4)">
+          <path
+            class="chart-area"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0L232,72C224.97,72,217.94,72,210.91,72C203.88,72,196.85,72,189.82,72C182.79,72,175.76,72,168.73,72C161.7,72,154.67,72,147.64,72C140.61,72,133.58,72,126.55,72C119.52,72,112.48,72,105.45,72C98.42,72,91.39,72,84.36,72C77.33,72,70.3,72,63.27,72C56.24,72,49.21,72,42.18,72C35.15,72,28.12,72,21.09,72C14.06,72,7.03,72,0,72Z"
+            fill="currentColor"
+            fill-opacity="0.6"
+            mask="url(#cp00p6n-1)"
+          />
+          <path
+            class="chart-line"
+            d="M0,56C7.03,52,14.06,48,21.09,48C28.12,48,35.15,52,42.18,52C49.21,52,56.24,40,63.27,40C70.3,40,77.33,44,84.36,44C91.39,44,98.42,39.33,105.45,36C112.48,32.67,119.52,24,126.55,24C133.58,24,140.61,32,147.64,32C154.67,32,161.7,23.33,168.73,20C175.76,16.67,182.79,12,189.82,12C196.85,12,203.88,16,210.91,16C217.94,16,224.97,8,232,0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </g>
+      </svg>
+    </td>
+    <td>
+      <img
+        alt=""
+        width="240"
+        height="80"
+        src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%2080%22%20class%3D%22chart%22%20role%3D%22img%22%20aria-label%3D%22Spark%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22cghvgb5-0%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-opacity%3D%221%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22cghvgb5-1%22%20mask-type%3D%22alpha%22%20maskContentUnits%3D%22objectBoundingBox%22%3E%3Crect%20width%3D%221%22%20height%3D%221%22%20fill%3D%22url(%23cghvgb5-0)%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20transform%3D%22translate(4%2C4)%22%3E%3Cpath%20class%3D%22chart-area%22%20d%3D%22M0%2C56C7.03%2C52%2C14.06%2C48%2C21.09%2C48C28.12%2C48%2C35.15%2C52%2C42.18%2C52C49.21%2C52%2C56.24%2C40%2C63.27%2C40C70.3%2C40%2C77.33%2C44%2C84.36%2C44C91.39%2C44%2C98.42%2C39.33%2C105.45%2C36C112.48%2C32.67%2C119.52%2C24%2C126.55%2C24C133.58%2C24%2C140.61%2C32%2C147.64%2C32C154.67%2C32%2C161.7%2C23.33%2C168.73%2C20C175.76%2C16.67%2C182.79%2C12%2C189.82%2C12C196.85%2C12%2C203.88%2C16%2C210.91%2C16C217.94%2C16%2C224.97%2C8%2C232%2C0L232%2C72C224.97%2C72%2C217.94%2C72%2C210.91%2C72C203.88%2C72%2C196.85%2C72%2C189.82%2C72C182.79%2C72%2C175.76%2C72%2C168.73%2C72C161.7%2C72%2C154.67%2C72%2C147.64%2C72C140.61%2C72%2C133.58%2C72%2C126.55%2C72C119.52%2C72%2C112.48%2C72%2C105.45%2C72C98.42%2C72%2C91.39%2C72%2C84.36%2C72C77.33%2C72%2C70.3%2C72%2C63.27%2C72C56.24%2C72%2C49.21%2C72%2C42.18%2C72C35.15%2C72%2C28.12%2C72%2C21.09%2C72C14.06%2C72%2C7.03%2C72%2C0%2C72Z%22%20fill%3D%22green%22%20fill-opacity%3D%220.6%22%20mask%3D%22url(%23cghvgb5-1)%22%2F%3E%3Cpath%20class%3D%22chart-line%22%20d%3D%22M0%2C56C7.03%2C52%2C14.06%2C48%2C21.09%2C48C28.12%2C48%2C35.15%2C52%2C42.18%2C52C49.21%2C52%2C56.24%2C40%2C63.27%2C40C70.3%2C40%2C77.33%2C44%2C84.36%2C44C91.39%2C44%2C98.42%2C39.33%2C105.45%2C36C112.48%2C32.67%2C119.52%2C24%2C126.55%2C24C133.58%2C24%2C140.61%2C32%2C147.64%2C32C154.67%2C32%2C161.7%2C23.33%2C168.73%2C20C175.76%2C16.67%2C182.79%2C12%2C189.82%2C12C196.85%2C12%2C203.88%2C16%2C210.91%2C16C217.94%2C16%2C224.97%2C8%2C232%2C0%22%20fill%3D%22none%22%20stroke%3D%22green%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"
+      />
+    </td>
+  </tr>
+</table>

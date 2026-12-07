@@ -8,9 +8,10 @@ import { expect, test } from "bun:test";
 import * as d3s from "d3-scale";
 
 import { measure, sans } from "../../src/engine/metrics.ts";
-import { line, lineY, plot } from "../../src/index.ts";
+import { areaY, line, lineY, plot } from "../../src/index.ts";
 import type { PlotOptions, ScaleOptions } from "../../src/index.ts";
 import { resolve } from "../../src/plot/resolve.ts";
+import { checkDefs } from "./defs.ts";
 import { LONG_TIMEOUT, budget, domain, magnitude, rng } from "./random.ts";
 import { assertWellFormed } from "./xml.ts";
 
@@ -65,11 +66,22 @@ function yDomain(
  * I9's expected answer from d3-scale, not from resolve(): drawable iff two consecutive
  * values project to |py| < 1e9. x is the index on [0, n − 1], which always projects inside.
  */
-function expectDrawable(values: readonly (number | null)[], o: PlotOptions): boolean {
+function expectDrawable(
+  values: readonly (number | null)[],
+  o: PlotOptions,
+  zeroBaseline = false,
+): boolean {
   const y = o.y ?? {};
   const log = y.type === "log";
-  // On log, data ≤ 0 is missing (D20).
-  const d = yDomain(log ? values.filter((v) => v !== null && v > 0) : values, y);
+  // On log, data ≤ 0 is missing (D20). An area's zero baseline is a real 0 in an inferred
+  // linear extent, as Plot's implicit stack makes it (the bottom edge is clamped, so it
+  // never decides drawability).
+  const extentValues = log
+    ? values.filter((v) => v !== null && v > 0)
+    : zeroBaseline && !y.domain && values.length > 0
+      ? [...values, 0]
+      : values;
+  const d = yDomain(extentValues, y);
   if (d === undefined) return false;
   const innerHeight = o.height - 16 - (o.font!.size! + 14);
   let scale: (v: number) => number;
@@ -127,8 +139,16 @@ test(
                 domain: r() < 0.2 ? domain(r) : undefined,
                 zero: r() < 0.2 ? true : undefined,
               },
-        marks: [lineY(values)],
+        marks: [],
       };
+      const curve = (["linear", "monotone-x", "step-after"] as const)[Math.floor(r() * 3)];
+      const area = r() < 0.35;
+      const frame = area && r() < 0.3;
+      options.marks = [
+        area
+          ? areaY(values, { curve, baseline: frame ? "frame" : undefined, fade: r() < 0.5 })
+          : lineY(values, { curve }),
+      ];
       const where = `seed ${SEED} case ${c}: ${JSON.stringify({ ...options, marks: values.map(String) })}`;
       let svg: string;
       try {
@@ -143,10 +163,17 @@ test(
           throw new Error(`malformed at ${where}: ${String(e)}`);
         }
         if (I5.test(svg)) throw new Error(`I5 at ${where}: ${svg}`);
+        try {
+          checkDefs(svg);
+        } catch (e) {
+          throw new Error(`defs at ${where}: ${String(e)}`);
+        }
       }
       // I9 against an independent expectation, plus: a non-empty chart draws a line.
-      if ((svg !== "") !== expectDrawable(values, options)) throw new Error(`I9 at ${where}`);
-      if (svg !== "" && !/class="chart-line" d="M[^"]*L/.test(svg)) {
+      const zeroBaseline = area && !frame;
+      if ((svg !== "") !== expectDrawable(values, options, zeroBaseline))
+        throw new Error(`I9 at ${where}`);
+      if (svg !== "" && !/class="chart-(line|area)" d="M[^"]*[LC]/.test(svg)) {
         throw new Error(`I9: frame without a line at ${where}`);
       }
       // Layout invariant: a shown y gutter fits its widest label and stays under the cap.

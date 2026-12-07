@@ -1,10 +1,13 @@
 export { plot } from "./plot.ts";
 export { line } from "./marks/line.ts";
 export { lineY } from "./marks/line-y.ts";
+export { areaY } from "./marks/area.ts";
 export { sans, mono } from "./engine/metrics.ts";
 
 export type { PlotOptions, ScaleOptions, Formatters } from "./plot/resolve.ts";
-export type { Mark, StrokeStyle } from "./marks/mark.ts";
+export type { Mark, StrokeStyle, FillStyle } from "./marks/mark.ts";
+export type { AreaOptions } from "./marks/area.ts";
+export type { Curve } from "./engine/curve.ts";
 export type { Channel } from "./marks/channel.ts";
 export type { LineOptions, LineStyle } from "./marks/line.ts";
 export type { FontMetrics } from "./engine/metrics.ts";
