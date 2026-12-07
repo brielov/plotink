@@ -120,6 +120,18 @@ export function linearTickFormat(
   return (value) => minus(f.format(value));
 }
 
+/** D13's compact range: the widest label is over 7 characters and max |tick| ≥ 1e4. */
+function compactRange(ticks: readonly number[], labels: readonly string[]): boolean {
+  // Index loops: a spread into Math.max overflows the stack on huge tick counts.
+  let widest = 0;
+  let largest = 0;
+  for (let i = 0; i < ticks.length; i++) {
+    widest = Math.max(widest, labels[i]!.length);
+    largest = Math.max(largest, Math.abs(ticks[i]!));
+  }
+  return widest > 7 && largest >= 1e4;
+}
+
 /**
  * Labels for number ticks: d3's fixed labels, or compact ones when the widest fixed label
  * is over 7 characters and max |tick| ≥ 1e4 (D13). Compact labels use the fewest fraction
@@ -135,14 +147,7 @@ export function numberLabels(
 ): string[] {
   const format = linearTickFormat(d0, d1, count, locale);
   const labels = ticks.map(format);
-  // Index loops: a spread into Math.max overflows the stack on huge tick counts.
-  let widest = 0;
-  let largest = 0;
-  for (let i = 0; i < ticks.length; i++) {
-    widest = Math.max(widest, labels[i]!.length);
-    largest = Math.max(largest, Math.abs(ticks[i]!));
-  }
-  if (widest <= 7 || largest < 1e4) return labels;
+  if (!compactRange(ticks, labels)) return labels;
   const full = compact(locale, 0, 6);
   const exactLabels = ticks.map((t) => full.format(t));
   for (let d = 0; d <= 3; d++) {
@@ -226,14 +231,13 @@ export function valueFormatters(
   );
   const p = precisionFixed(step);
   const tick = fixed(locale, p);
-  let widest = 0;
-  let largest = 0;
-  for (const t of yTicks.length > 1 ? yTicks : yDomain) {
-    widest = Math.max(widest, tick.format(t).length);
-    largest = Math.max(largest, Math.abs(t));
-  }
+  const shown = yTicks.length > 1 ? yTicks : yDomain;
   const f =
-    yLog || (widest > 7 && largest >= 1e4)
+    yLog ||
+    compactRange(
+      shown,
+      shown.map((t) => tick.format(t)),
+    )
       ? numberFormat(locale, {
           notation: "compact",
           maximumSignificantDigits: 3,
