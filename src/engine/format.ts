@@ -181,6 +181,12 @@ export function exactLabel(v: number, locale: string): string {
   return minus(numberFormat(locale, { maximumSignificantDigits: exactDigits(v) }).format(v));
 }
 
+/** Formatters for a function `description` (architecture §Accessibility). */
+export interface Formatters {
+  x(v: number | Date): string;
+  y(v: number): string;
+}
+
 /**
  * The description formatters (architecture §Accessibility): dates in `dateStyle: "medium"`
  * (UTC); numbers, x and y alike, at the y tick precision + 2 in fixed notation, or compact
@@ -191,7 +197,7 @@ export function valueFormatters(
   yTicks: readonly number[],
   yLog: boolean,
   locale: string,
-): { x(v: number | Date): string; y(v: number): string } {
+): Formatters {
   const step = yTicks.length > 1 ? Math.abs(yTicks[1]! - yTicks[0]!) : Number.NaN;
   const p = precisionFixed(step);
   const tick = fixed(locale, p);

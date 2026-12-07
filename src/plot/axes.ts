@@ -1,7 +1,7 @@
 /** Grid, zero rule and axis labels, in the exact markup of the output contract. */
 
 import { escapeText, num } from "../svg/write.ts";
-import { project } from "./resolve.ts";
+import { project, tickPositions } from "./resolve.ts";
 import type { Resolved } from "./resolve.ts";
 
 const GRID_PAINT = 'stroke="currentColor" stroke-opacity="0.1"';
@@ -13,8 +13,7 @@ export function axes(r: Resolved): string {
   const iw = num(r.innerWidth);
   const ih = num(r.innerHeight);
   const ys = project(r.y.ticks, r.y.scale);
-  // x ticks sit at band centres; continuous scales have bandwidth 0.
-  const xs = project(r.x.ticks, r.x.scale).map((x) => x + r.x.scale.bandwidth / 2);
+  const xs = tickPositions(r.x.ticks, r.x.scale);
   let out = "";
   if (r.y.grid) {
     for (const y of ys) {

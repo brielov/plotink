@@ -4,6 +4,7 @@
  */
 
 import { bandScale } from "../engine/band.ts";
+import type { Formatters } from "../engine/format.ts";
 import { exactLabel, logLabels, numberLabels, resolveLocale } from "../engine/format.ts";
 import { linearScale, nice as niceDomain, ticks as linearTicks } from "../engine/linear.ts";
 import { logLabelled, logNice, logScale, logTicks } from "../engine/log.ts";
@@ -25,6 +26,13 @@ export function project(values: readonly number[], scale: Scale): Float64Array {
   return out;
 }
 
+/** x tick positions: band centres (start + bandwidth / 2); continuous scales have bandwidth 0. */
+export function tickPositions(ticks: readonly number[], scale: Scale): Float64Array {
+  const xs = project(ticks, scale);
+  for (let i = 0; i < xs.length; i++) xs[i]! += scale.bandwidth / 2;
+  return xs;
+}
+
 /** Tick labels, each as its lines. */
 type Labels = readonly (readonly string[])[];
 
@@ -43,10 +51,7 @@ export interface ScaleOptions {
   grid?: boolean;
 }
 
-export interface Formatters {
-  x(v: number | Date): string;
-  y(v: number): string;
-}
+export type { Formatters };
 
 export interface PlotOptions {
   width: number;
@@ -622,16 +627,13 @@ export function resolve(options: PlotOptions): Resolved | undefined {
           left,
         )
       : scaleOf(xType as Exclude<ScaleType, "band">, xDomain, [insetX, innerWidth - insetX]);
-    // Ticks sit at band centres (start + bandwidth / 2); continuous scales have bandwidth 0.
-    const centre = xScale.bandwidth / 2;
     // x boxes share X′ per tick, clamped into the viewBox (and right of the y labels when
     // a big font makes the bottom y label reach the x band); rows ≥ F/2 apart.
     const lo = fontSize > 16 && yLabels.length > 0 ? 0 : -left;
     const hi = innerWidth + right;
     const anchors = (ticks: readonly number[], labels: Labels) => {
-      const xs = project(ticks, xScale);
+      const xs = tickPositions(ticks, xScale);
       const out: number[] = [];
-      for (let i = 0; i < xs.length; i++) xs[i]! += centre;
       for (let i = 0; i < ticks.length; i++) {
         const half = Math.max(...labels[i]!.map(measureLine)) / 2;
         if (lo + half > hi - half) return undefined;
