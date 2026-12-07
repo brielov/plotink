@@ -158,6 +158,49 @@ test("time label goldens in es-AR", () => {
     ["30", "ene"],
     ["1", "feb"],
   ]);
+  const P = String.fromCharCode(0x20);
+  const nb = (t: string) => t.replace(new RegExp("[\\u00a0\\u202f]", "g"), P);
+  const h = (...a: number[]) => Date.UTC(a[0]!, a[1]!, a[2]!, a[3]!, a[4] ?? 0);
+  // Hours across midnight and a year: line 2 is the date where it changes.
+  const hours = timeLabels([h(2024, 11, 31, 18), h(2025, 0, 1, 0), h(2025, 0, 1, 6)], "es-AR");
+  expect(hours.map((l) => l.map(nb))).toEqual([
+    ["6 p. m.", "31 dic"],
+    ["12 a. m.", "1 ene"],
+    ["6 a. m."],
+  ]);
+  // Minutes across a year, and the same reversed (time order decides line 2).
+  const mins = [h(2024, 11, 31, 23, 50), h(2024, 11, 31, 23, 55), h(2025, 0, 1, 0, 0)];
+  expect(timeLabels(mins, "es-AR").map((l) => l.map(nb))).toEqual([
+    ["11:50 p. m.", "31 dic"],
+    ["11:55 p. m."],
+    ["12:00 a. m.", "1 ene"],
+  ]);
+  expect(timeLabels([...mins].reverse(), "es-AR").map((l) => l.map(nb))).toEqual([
+    ["12:00 a. m.", "1 ene"],
+    ["11:55 p. m."],
+    ["11:50 p. m.", "31 dic"],
+  ]);
+  expect(timeLabels([h(2024, 0, 1, 6), h(2024, 0, 1, 12)], "de-DE").map((l) => l.map(nb))).toEqual([
+    ["06 Uhr", "1. Jan."],
+    ["12 Uhr"],
+  ]);
+});
+
+test("years before 1 use isoformat's signed years, so the axis stays in order", () => {
+  const y = (n: number) => new Date(0).setUTCFullYear(n, 0, 1);
+  expect(timeLabels([y(-400), y(-200), y(0), y(200), y(400)], "en-US")).toEqual([
+    ["-000400"],
+    ["-000200"],
+    ["0000"],
+    ["0200"],
+    ["0400"],
+  ]);
+  const months = [new Date(0).setUTCFullYear(0, 11, 1), y(1)];
+  expect(timeLabels(months, "en-US")).toEqual([
+    ["Dec", "0000"],
+    ["Jan", "0001"],
+  ]);
+  expect(timeLabels([y(2000), y(2010)], "en-US")).toEqual([["2000"], ["2010"]]);
   // A single tick on a non-boundary instant: no interval fits, so isoformat's string.
   expect(timeLabels([Date.UTC(2024, 0, 5, 13, 7, 22, 120)], "en-US")).toEqual([
     ["2024-01-05T13:07:22.120Z"],

@@ -59,6 +59,15 @@ const FORMATS: readonly (readonly [Interval, number, Part, Part | undefined])[] 
 ];
 const MILLIS = [millis, minuteSeconds] as const;
 
+/** isoformat's signed year: `-000400`, `0000`, `+012345`. */
+function isoYear(y: number): string {
+  return y < 0 ? `-${pad(-y, 6)}` : y > 9999 ? `+${pad(y, 6)}` : pad(y, 4);
+}
+
+/** Intl's `year: "numeric"` drops the era (year 0 prints 1), so early axes use isoformat's. */
+const signedYear: Part = (t) => (D.setTime(t), isoYear(D.getUTCFullYear()));
+const YEAR_ONE = new Date(0).setUTCFullYear(1, 0, 1);
+
 /** isoformat's `format`, which Plot's `formatDefault` uses when no interval fits. */
 function iso(t: number): string {
   D.setTime(t);
@@ -67,7 +76,7 @@ function iso(t: number): string {
   const m = D.getUTCMinutes();
   const s = D.getUTCSeconds();
   const ms = D.getUTCMilliseconds();
-  const yy = y < 0 ? `-${pad(-y, 6)}` : y > 9999 ? `+${pad(y, 6)}` : pad(y, 4);
+  const yy = isoYear(y);
   const time =
     h || m || s || ms
       ? `T${pad(h, 2)}:${pad(m, 2)}${s || ms ? `:${pad(s, 2)}${ms ? `.${pad(ms, 3)}` : ""}` : ""}Z`
@@ -80,7 +89,7 @@ function inferFormat(ticks: readonly number[]): readonly [Part, Part | undefined
   let step: number | undefined;
   for (let i = 1; i < ticks.length; i++) {
     const gap = Math.abs(ticks[i]! - ticks[i - 1]!);
-    if (step === undefined || gap > step) step = gap;
+    if (!Number.isNaN(gap) && (step === undefined || gap > step)) step = gap; // d3.max skips NaN
   }
   if (step !== undefined && step < SECOND) return MILLIS;
   for (const [interval, maxStep, line1, line2] of FORMATS) {
@@ -98,15 +107,17 @@ function inferFormat(ticks: readonly number[]): readonly [Part, Part | undefined
 export function timeLabels(ticks: readonly number[], locale: string): TimeLabel[] {
   const format = inferFormat(ticks);
   if (format === undefined) return ticks.map((t) => [iso(t)]);
-  const [line1, line2] = format;
+  const early = ticks.some((t) => t < YEAR_ONE);
+  const line1 = early && format[0] === year ? signedYear : format[0];
+  const line2 = early && format[1] === year ? signedYear : format[1];
   if (line2 === undefined) return ticks.map((t) => [line1(t, locale)]);
   const first = ticks[0]!;
   const last = ticks[ticks.length - 1]!;
   const order = last > first ? 1 : last < first ? -1 : 0;
-  const seconds = ticks.map((t) => line2(t, locale));
+  const lower = ticks.map((t) => line2(t, locale));
   return ticks.map((t, i) => {
     const j = i - order;
-    const shown = i === j || seconds[j] === undefined || seconds[j] !== seconds[i];
-    return shown ? [line1(t, locale), seconds[i]!] : [line1(t, locale)];
+    const shown = i === j || lower[j] === undefined || lower[j] !== lower[i];
+    return shown ? [line1(t, locale), lower[i]!] : [line1(t, locale)];
   });
 }
