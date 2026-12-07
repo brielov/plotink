@@ -284,3 +284,18 @@ test("a number past the Date range on a utc x is missing, as an invalid Date is"
     expect(path([...dates, { t: bad, y: 2 }], {})).toBe(path(dates, {}));
   }
 });
+
+test("a huge width table is refused without copying it", () => {
+  const widths: number[] = [];
+  widths.length = 2 ** 31; // all holes: copying it would allocate gigabytes
+  const t = performance.now();
+  expect(() =>
+    plot({
+      width: 360,
+      height: 200,
+      font: { metrics: { widths, fallback: 0.6 } as never },
+      marks: [lineY([1, 2])],
+    }),
+  ).toThrow("charts-svg: font.metrics");
+  expect(performance.now() - t).toBeLessThan(100);
+});

@@ -391,16 +391,25 @@ function domainOf(
   return type === "utc" ? utcNice(d, count) : niceDomain(d, count);
 }
 
+/**
+ * The 224 widths in use, by index: `every` skips holes (a sparse table would measure NaN),
+ * and a copy of a huge array would allocate before refusing it.
+ */
+function widthsOk(w: ArrayLike<unknown>): boolean {
+  for (let i = 0; i < 224; i++) {
+    const v = w[i];
+    if (typeof v !== "number" || !(v >= 0 && v < Infinity)) return false;
+  }
+  return true;
+}
+
 /** A width table: 224 finite non-negative advances (code points 32–255) and a finite fallback, in em. */
 function checkMetrics(t: FontMetrics): void {
   const w = (t as Partial<FontMetrics> | null)?.widths as unknown;
   const ok =
     (Array.isArray(w) || w instanceof Float32Array || w instanceof Float64Array) &&
     w.length >= 224 &&
-    // An index loop: `every` skips holes, and a sparse table would measure NaN.
-    Array.from(w as ArrayLike<unknown>).every(
-      (v) => typeof v === "number" && v >= 0 && v < Infinity,
-    );
+    widthsOk(w as ArrayLike<unknown>);
   const fallback = (t as Partial<FontMetrics> | null)?.fallback;
   if (!ok || typeof fallback !== "number" || !(fallback >= 0 && fallback < Infinity)) {
     fail(
