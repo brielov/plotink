@@ -70,18 +70,18 @@ const YEAR_ONE = new Date(0).setUTCFullYear(1, 0, 1);
 
 /** isoformat's `format`, which Plot's `formatDefault` uses when no interval fits. */
 function iso(t: number): string {
-  const D = at(t);
-  const y = D.getUTCFullYear();
-  const h = D.getUTCHours();
-  const m = D.getUTCMinutes();
-  const s = D.getUTCSeconds();
-  const ms = D.getUTCMilliseconds();
+  const d = at(t);
+  const y = d.getUTCFullYear();
+  const h = d.getUTCHours();
+  const m = d.getUTCMinutes();
+  const s = d.getUTCSeconds();
+  const ms = d.getUTCMilliseconds();
   const yy = isoYear(y);
   const time =
     h || m || s || ms
       ? `T${pad(h, 2)}:${pad(m, 2)}${s || ms ? `:${pad(s, 2)}${ms ? `.${pad(ms, 3)}` : ""}` : ""}Z`
       : "";
-  return `${yy}-${pad(D.getUTCMonth() + 1, 2)}-${pad(D.getUTCDate(), 2)}${time}`;
+  return `${yy}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}${time}`;
 }
 
 /** Plot's `inferTimeFormat` over the tick values: the two line formats, or undefined. */
