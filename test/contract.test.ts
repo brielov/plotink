@@ -7,7 +7,21 @@
 
 import { expect, test } from "bun:test";
 
-import { areaY, barY, dot, line, lineY, plot, ruleX, ruleY, sans } from "../src/index.ts";
+import {
+  areaY,
+  bars,
+  barY,
+  dot,
+  line,
+  lineChart,
+  lineY,
+  multiLineChart,
+  plot,
+  ruleX,
+  ruleY,
+  sans,
+  sparkline,
+} from "../src/index.ts";
 import type { Mark } from "../src/index.ts";
 
 /** `v` with a hole at index `at`: a slot that is absent, not undefined. */
@@ -298,4 +312,57 @@ test("a huge width table is refused without copying it", () => {
     }),
   ).toThrow("charts-svg: font.metrics");
   expect(performance.now() - t).toBeLessThan(100);
+});
+
+test("data values whose conversion throws are gaps in every mark and preset", () => {
+  const T = (
+    globalThis as {
+      Temporal?: Record<string, { from?: unknown; fromEpochMilliseconds?: (n: number) => unknown }>;
+    }
+  ).Temporal;
+  const hostile: unknown[] = [
+    Object.create(null),
+    {
+      valueOf: () => {
+        throw new Error("no");
+      },
+      toString: () => {
+        throw new Error("no");
+      },
+    },
+    {
+      [Symbol.toPrimitive]: () => {
+        throw new Error("no");
+      },
+    },
+    Symbol("s"),
+    1n,
+  ];
+  if (T?.Instant?.fromEpochMilliseconds) hostile.push(T.Instant.fromEpochMilliseconds(0));
+  for (const v of hostile) {
+    const rows = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+      { x: v, y: v },
+      { x: 3, y: 3 },
+      { x: 4, y: v },
+    ];
+    const what = String(typeof v === "symbol" ? "symbol" : Object.prototype.toString.call(v));
+    holds(`line ${what}`, () => draw(line(rows as never, { x: "x", y: "y" })));
+    holds(`areaY ${what}`, () => draw(areaY(rows as never, { x: "x", y: "y" })));
+    holds(`dot ${what}`, () => draw(dot(rows as never, { x: "x", y: "y" })));
+    holds(`barY ${what}`, () => draw(barY(rows as never, { x: "x", y: "y" })));
+    holds(`lineY ${what}`, () => draw(lineY([1, v as never, 2, 3])));
+    holds(`ruleX ${what}`, () => draw(ruleX([1, v])));
+    holds(`ruleY ${what}`, () => draw(ruleY([1, v])));
+    holds(`lineChart ${what}`, () =>
+      lineChart(rows as never, { width: 360, height: 200, x: "x", y: "y" }),
+    );
+    holds(`multiLineChart ${what}`, () =>
+      multiLineChart([{ data: rows as never }], { width: 360, height: 200 }),
+    );
+    holds(`sparkline ${what}`, () => sparkline([1, v as never, 2]));
+    holds(`bars ${what}`, () => bars([1, v as never, 2]));
+  }
+  report();
 });

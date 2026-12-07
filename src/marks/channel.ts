@@ -16,7 +16,13 @@ export function toNumber(v: unknown): number {
   // A Date's own time value: `Number(date)` takes the Symbol.toPrimitive → valueOf path,
   // ~10× slower per row (perf-log, M2 guard). Differs only for subclasses overriding them.
   if (v instanceof Date) return v.getTime();
-  return v == null || typeof v === "symbol" ? Number.NaN : Number(v);
+  if (v == null || typeof v === "symbol") return Number.NaN;
+  // A value whose conversion throws (a Temporal object, a null-prototype object) is missing.
+  try {
+    return Number(v);
+  } catch {
+    return Number.NaN;
+  }
 }
 
 /** Throws `<what> must be iterable` unless `value` is. */
