@@ -81,6 +81,15 @@ extent, there is no `nice`, and the grid is on for y and off for x.
 - **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
   (`"Jan\n2024"` for a two-line label). Include a `"\n"` in the result to make two lines.
 
+**Layout.** Margins come from your options and the axes, never from the labels, except the
+left gutter, which is sized to the widest y label (at most 40% of the width). Labels are
+measured with `font.metrics`, then thinned until they fit: every label stays inside the
+viewBox, labels on one axis keep half a font size apart, and x labels never touch y labels.
+The first and last x labels slide inward rather than overflow. When a chart is too short
+for its labels (the plot would be under two font sizes tall), the year line goes first,
+then the x axis; with too few labels to say anything (under two), an axis shows none and
+keeps its grid. Explicit `ticks` arrays are thinned by keeping every k-th value.
+
 ### `line(data, { x, y, ...style })`
 
 A line through each datum's `(x, y)`, in data order. `x` and `y` are field names or

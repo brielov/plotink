@@ -123,7 +123,10 @@ describe("layout", () => {
 
   test("margin values are floors", () => {
     const r = resolve({ ...goal, margin: { left: 100, bottom: 50, top: 0, right: 0 } })!;
-    expect(r.margin).toEqual({ top: 0, right: 0, bottom: 50, left: 100 });
+    // Top keeps F/2 while the y axis is on, so the top label stays inside (M2 layout).
+    expect(r.margin).toEqual({ top: 6.25, right: 0, bottom: 50, left: 100 });
+    const off = resolve({ ...goal, y: { axis: false }, margin: { top: 0 } })!;
+    expect(off.margin.top).toBe(0);
   });
 
   test("labels wider than 40% of the width are dropped, not thrown", () => {

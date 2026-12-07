@@ -1,18 +1,12 @@
 /** Grid, zero rule and axis labels, in the exact markup of the output contract. */
 
-import type { Scale } from "../engine/scale.ts";
 import { escapeText, num } from "../svg/write.ts";
+import { project } from "./resolve.ts";
 import type { Resolved } from "./resolve.ts";
 
 const GRID_PAINT = 'stroke="currentColor" stroke-opacity="0.1"';
 const ZERO_PAINT = 'stroke="currentColor" stroke-opacity="0.4"';
 const TEXT_PAINT = 'fill="currentColor" fill-opacity="0.7"';
-
-function project(values: readonly number[], scale: Scale): Float64Array {
-  const out = new Float64Array(values.length);
-  scale.project(Float64Array.from(values), out);
-  return out;
-}
 
 /** Everything plot draws behind the marks: grid, zero rule, then the y and x axes. */
 export function axes(r: Resolved): string {
@@ -48,7 +42,7 @@ export function axes(r: Resolved): string {
     const y = num(r.innerHeight + 8);
     out += `<g class="chart-axis chart-axis-x" font-size="${font}" ${TEXT_PAINT} text-anchor="middle">`;
     r.x.labels.forEach(([line1, line2], i) => {
-      const x = num(xs[i]!);
+      const x = num(r.x.anchors[i]!);
       const second =
         line2 === undefined ? "" : `<tspan x="${x}" dy="1em">${escapeText(line2)}</tspan>`;
       out += `<text class="chart-tick" x="${x}" y="${y}" dy="0.71em">${escapeText(line1!)}${second}</text>`;

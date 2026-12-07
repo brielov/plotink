@@ -9,6 +9,13 @@ import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
 import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
+
+/** Projects plain numbers through a scale. */
+export function project(values: readonly number[], scale: Scale): Float64Array {
+  const out = new Float64Array(values.length);
+  scale.project(Float64Array.from(values), out);
+  return out;
+}
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
 import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
@@ -58,6 +65,8 @@ export interface ResolvedScale {
   readonly ticks: readonly number[];
   /** Tick labels as their lines (one, or two on utc), or empty when the axis is hidden. */
   readonly labels: readonly (readonly string[])[];
+  /** x only: each label's anchored position, its tick clamped so the label stays inside. */
+  readonly anchors: readonly number[];
   readonly grid: boolean;
 }
 
@@ -285,80 +294,168 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const metrics = options.font?.metrics ?? sans;
   const locale = resolveLocale(options.locale);
   const m = options.margin ?? {};
-  const top = m.top ?? 16;
   const right = m.right ?? 16;
-  const showX = ex !== undefined && xo.axis !== false;
+  const minLeft = m.left ?? 0;
+  const xAxis = ex !== undefined && xo.axis !== false;
+  const yAxis = ey !== undefined && yo.axis !== false;
   // Plot's inference: an explicit type, then a Date domain, then any time channel.
   const xType: ScaleType =
     (xo.type as ScaleType | undefined) ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
-  const lines = !showX ? 0 : xType === "utc" ? 2 : 1;
-  const bottom = Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : 0);
-  const minLeft = m.left ?? 0;
-  const innerHeight = height - top - bottom;
+  // Margins come from options and kinds, never from labels (layout order, step 2).
+  const top = yo.axis !== false ? Math.max(m.top ?? 16, fontSize / 2) : (m.top ?? 16);
+  const bottomFor = (lines: number) =>
+    Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : yAxis ? fontSize / 2 : 0);
   // The inner-size check depends on options only, so it assumes one line of x labels.
-  const optionsBottom = Math.max(m.bottom ?? 0, showX ? 14 + fontSize : 0);
+  const optionsBottom = Math.max(m.bottom ?? 0, xo.axis !== false ? 14 + fontSize : fontSize / 2);
   if (height - top - optionsBottom <= 0 || width - minLeft - right <= 0) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
-
-  // y first: its ticks depend only on the inner height.
   const yDomain: [number, number] = ey ? domainOf(yo, "linear", ey) : [0, 1];
-  const yCount = countOf(yo, innerHeight / 35);
-  const yTicks = ey ? tickValues(yo, "linear", yDomain, yCount) : [];
-  let yLabels =
-    ey && yo.axis !== false ? labelsFor(yo, "linear", yDomain, yTicks, yCount, locale, 1) : [];
-  let labelWidth = 0;
-  for (const l of yLabels) labelWidth = Math.max(labelWidth, measure(l[0]!, fontSize, metrics));
-  let left = minLeft;
-  if (yLabels.length > 0) {
-    const need = labelWidth + LABEL_GAP;
-    const fits = need <= Math.max(GUTTER_CAP * width, minLeft);
-    const wanted = Math.max(need, minLeft);
-    if (fits && width - wanted - right > 0) left = wanted;
-    else yLabels = [];
-  }
-  const innerWidth = width - left - right;
-
   const xDomain: [number, number] = ex ? domainOf(xo, xType, ex) : [0, 1];
-  const xCount = countOf(xo, innerWidth / 80);
-  const xTicks = ex ? tickValues(xo, xType, xDomain, xCount) : [];
-  const xLabels = showX ? labelsFor(xo, xType, xDomain, xTicks, xCount, locale, lines) : [];
+  const measureLine = (text: string) => measure(text, fontSize, metrics);
 
-  const xScale = linearScale(xDomain, [0, innerWidth], xType);
-  const yScale = linearScale(yDomain, [innerHeight, 0]);
-  const drawable = marks.filter((mark) => {
-    const columns: Float64Array[] = [];
-    for (const c of Object.values(mark.channels)) {
-      if (c.kind === "ordinal") continue;
-      const out = new Float64Array(c.values.length);
-      (c.scale === "x" ? xScale : yScale).project(c.values, out);
-      columns.push(out);
+  /**
+   * Fits one axis: from the hinted count, reduce (count × 0.75, or every k-th value of an
+   * explicit array) until `ok` accepts the labels, at most 20 rounds. Below 2 labels the
+   * axis shows none (architecture degrade rule); the grid keeps the last ticks.
+   */
+  function fit(
+    o: ScaleOptions,
+    type: ScaleType,
+    d: readonly [number, number],
+    hint: number,
+    lines: number,
+    ok: (ticks: readonly number[], labels: readonly string[][]) => boolean,
+  ): { ticks: number[]; labels: string[][] } {
+    let count = countOf(o, hint);
+    const all = tickValues(o, type, d, count);
+    let ticks = all;
+    for (let round = 0; ; round++) {
+      const labels = labelsFor(o, type, d, ticks, count, locale, lines);
+      if (ok(ticks, labels)) return { ticks, labels };
+      if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
+      let next: number[];
+      if (Array.isArray(o.ticks)) {
+        const k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
+        next = all.filter((_, i) => i % k === 0);
+      } else {
+        count = Math.min(count, ticks.length - 1) * 0.75;
+        next = tickValues(o, type, d, count);
+      }
+      if (next.length < 2) return { ticks, labels: [] };
+      ticks = next;
     }
-    return columns.length === 0 ? mark.drawable : hasRun(columns, mark.minRun, defined);
-  });
-  if (drawable.length === 0) return undefined;
+  }
 
-  return {
-    width,
-    height,
-    margin: { top, right, bottom, left },
-    innerWidth,
-    innerHeight,
-    fontSize,
-    x: {
-      scale: xScale,
-      domain: xDomain,
-      ticks: xTicks,
-      labels: xLabels,
-      grid: ex !== undefined && xo.grid === true,
-    },
-    y: {
-      scale: yScale,
-      domain: yDomain,
-      ticks: yTicks,
-      labels: yLabels,
-      grid: ey !== undefined && yo.grid !== false,
-    },
-    marks: drawable,
-  };
+  /** One layout at `lines` x label lines (0 = no x axis), following §Layout's order. */
+  function attempt(lines: number): Resolved | undefined {
+    const bottom = bottomFor(lines);
+    const innerHeight = height - top - bottom;
+    const yScale = linearScale(yDomain, [innerHeight, 0]);
+    // y boxes: [Y − F/2, Y + F/2], ≥ F/2 apart. They are always inside the viewBox: ticks
+    // lie in [0, IH], and top and bottom are ≥ F/2 while the y axis is on.
+    const yOk = (ticks: readonly number[]) => {
+      const ys = project(ticks, yScale).sort((a, b) => a - b);
+      for (let i = 1; i < ys.length; i++) if (ys[i]! - ys[i - 1]! < 1.5 * fontSize) return false;
+      return true;
+    };
+    const yFit = ey
+      ? fit(yo, "linear", yDomain, innerHeight / 35, 1, yOk)
+      : { ticks: [], labels: [] };
+    let yLabels = yAxis ? yFit.labels : [];
+    let labelWidth = 0;
+    for (const l of yLabels) labelWidth = Math.max(labelWidth, measureLine(l[0]!));
+    let left = minLeft;
+    if (yLabels.length > 0) {
+      const need = labelWidth + LABEL_GAP;
+      const fits = need <= Math.max(GUTTER_CAP * width, minLeft);
+      const wanted = Math.max(need, minLeft);
+      if (fits && width - wanted - right > 0) left = wanted;
+      else yLabels = [];
+    }
+    const innerWidth = width - left - right;
+    const xScale = linearScale(xDomain, [0, innerWidth], xType);
+    // x boxes share X′ per tick, clamped into the viewBox (and right of the y labels when
+    // a big font makes the bottom y label reach the x band); rows ≥ F/2 apart.
+    const lo = fontSize > 16 && yLabels.length > 0 ? 0 : -left;
+    const hi = innerWidth + right;
+    const anchors = (ticks: readonly number[], labels: readonly string[][]) => {
+      const xs = project(ticks, xScale);
+      const out: number[] = [];
+      for (let i = 0; i < ticks.length; i++) {
+        const half = Math.max(...labels[i]!.map(measureLine)) / 2;
+        if (lo + half > hi - half) return undefined;
+        out.push(Math.min(Math.max(xs[i]!, lo + half), hi - half));
+      }
+      return out;
+    };
+    const xOk = (ticks: readonly number[], labels: readonly string[][]) => {
+      const at = anchors(ticks, labels);
+      if (at === undefined) return false;
+      const order = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
+      for (let row = 0; row < 2; row++) {
+        let edge = -Infinity;
+        for (const i of order) {
+          const text = labels[i]![row];
+          if (text === undefined) continue;
+          const half = measureLine(text) / 2;
+          if (at[i]! - half - edge < fontSize / 2) return false;
+          edge = at[i]! + half;
+        }
+      }
+      return true;
+    };
+    const xFit = ex
+      ? fit(xo, xType, xDomain, innerWidth / 80, lines, lines > 0 ? xOk : () => false)
+      : { ticks: [], labels: [] };
+    const xLabels = lines > 0 ? xFit.labels : [];
+
+    const drawable = marks.filter((mark) => {
+      const columns: Float64Array[] = [];
+      for (const c of Object.values(mark.channels)) {
+        if (c.kind === "ordinal") continue;
+        const out = new Float64Array(c.values.length);
+        (c.scale === "x" ? xScale : yScale).project(c.values, out);
+        columns.push(out);
+      }
+      return columns.length === 0 ? mark.drawable : hasRun(columns, mark.minRun, defined);
+    });
+    if (drawable.length === 0) return undefined;
+    return {
+      width,
+      height,
+      margin: { top, right, bottom, left },
+      innerWidth,
+      innerHeight,
+      fontSize,
+      x: {
+        scale: xScale,
+        domain: xDomain,
+        ticks: xFit.ticks,
+        labels: xLabels,
+        anchors: xLabels.length > 0 ? anchors(xFit.ticks, xLabels)! : [],
+        grid: ex !== undefined && xo.grid === true,
+      },
+      y: {
+        scale: yScale,
+        domain: yDomain,
+        ticks: yFit.ticks,
+        labels: yLabels,
+        anchors: [],
+        grid: ey !== undefined && yo.grid !== false,
+      },
+      marks: drawable,
+    };
+  }
+
+  // Degrade (step 5): the year line goes first, then the x axis, while IH < 2F.
+  let lines = !xAxis ? 0 : xType === "utc" ? 2 : 1;
+  while (lines > 0 && height - top - bottomFor(lines) < 2 * fontSize) lines--;
+  const r = attempt(lines);
+  // Step 4: a utc axis whose fitted labels have no line 2 gives the line back.
+  if (r && lines === 2 && r.x.labels.every((l) => l.length < 2)) {
+    const one = attempt(1);
+    if (one && one.x.labels.length >= r.x.labels.length) return one;
+  }
+  return r;
 }

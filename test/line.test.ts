@@ -197,3 +197,39 @@ describe("explicit domains and ticks", () => {
     expect(xLabels(svg).slice(0, 3)).toEqual(["A", "+B C", "FEB"]);
   });
 });
+
+describe("time layout", () => {
+  const chart = (o: Partial<PlotOptions> = {}) =>
+    resolve({ ...base, marks: [line(history, { x: "date", y: "sell" })], ...o })!;
+
+  test("a short utc chart drops the year line first (IH < 2F)", () => {
+    // Two lines leave IH = 75 − 16 − 39 = 20 < 25; one line leaves 32.5.
+    const r = chart({ height: 75 });
+    expect(r.margin.bottom).toBe(26.5);
+    expect(r.innerHeight).toBe(32.5);
+    expect(r.x.labels.length).toBeGreaterThan(0);
+    expect(r.x.labels.every((l) => l.length === 1)).toBe(true);
+  });
+
+  test("then the x axis, and the chart never inverts (CP4 review: height 45)", () => {
+    const r = chart({ height: 45, width: 360 });
+    expect(r.x.labels).toEqual([]);
+    expect(r.margin.bottom).toBe(6.25); // F/2 for the bottom y label
+    expect(r.innerHeight).toBe(22.75);
+  });
+
+  test("a utc axis whose labels have no line 2 gives the line back", () => {
+    const years = Array.from({ length: 16 }, (_, i) => ({
+      date: new Date(Date.UTC(2010 + i, 0, 1)),
+      v: i,
+    }));
+    const r = resolve({ ...base, marks: [line(years, { x: "date", y: "v" })] })!;
+    expect(r.x.labels.map((l) => l.join("|"))).toContain("2010");
+    expect(r.margin.bottom).toBe(26.5);
+  });
+
+  test("with the x axis off, bottom keeps F/2 for the y labels", () => {
+    expect(chart({ x: { axis: false } }).margin.bottom).toBe(6.25);
+    expect(chart({ x: { axis: false }, y: { axis: false } }).margin.bottom).toBe(0);
+  });
+});

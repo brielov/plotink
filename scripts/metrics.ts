@@ -69,10 +69,6 @@ export async function generate(
     const w = cp >= 48 && cp <= 57 ? digit : (advance(cp) ?? fallback);
     widths.push(Math.round(w * 1000));
   }
-  // Two base-36 digits per entry hold at most 1295 thousandths; a wider glyph would shift
-  // every later entry of the packed string.
-  const wide = widths.findIndex((w) => w >= 36 * 36);
-  if (wide >= 0) throw new RangeError(`code point ${wide + 32} is wider than 1.295 em`);
   const packed = widths.map((w) => w.toString(36).padStart(2, "0")).join("");
   return { packed, fallback, widths: widths.map((w) => w / 1000) };
 }
@@ -85,6 +81,11 @@ if (import.meta.main) {
   }
   const packedOnly = sources[0] === "--packed";
   const { packed, fallback, widths } = await generate(...(packedOnly ? sources.slice(1) : sources));
+  // Two base-36 digits per entry hold at most 1.295 em; a wider glyph would shift every
+  // later entry of the packed string.
+  const wide = widths.findIndex((w) => w > 1.295);
+  if (packedOnly && wide >= 0)
+    throw new RangeError(`code point ${wide + 32} is wider than 1.295 em`);
   // The default output is a FontMetrics value to paste into a site's code; --packed is the
   // compact form the library's own `sans` is checked in as.
   console.log(

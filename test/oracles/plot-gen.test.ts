@@ -155,17 +155,20 @@ function expectTimeDrawable(
 ): boolean | undefined {
   const ok = rows.map((row) => Number.isFinite(row.d?.getTime() ?? NaN));
   const values = rows.map((row, i) => (ok[i] ? row.v : null));
-  const answers = [1, 2].map((lines) => {
+  // Every bottom the layout may pick: two or one label lines, the x axis degraded away
+  // (F/2 for the y labels), or no axes. Judged only where they all agree.
+  const F = o.font!.size!;
+  const answers = [14 + 2 * F, 14 + F, F / 2, 0].map((bottom) => {
     const d = yDomain(values, o.y ?? {});
     if (d === undefined) return false;
-    const ih = o.height - 16 - (14 + lines * o.font!.size!);
+    const ih = o.height - Math.max(16, F / 2) - bottom;
     const scale = d3s.scaleLinear().domain(d).range([ih, 0]);
     if (o.y?.nice) scale.nice(o.y.nice === true ? 10 : o.y.nice);
     const def = (v: number | null) => Number.isFinite(v) && Math.abs(scale(v!)) < 1e9;
     for (let i = 1; i < values.length; i++) if (def(values[i - 1]!) && def(values[i]!)) return true;
     return false;
   });
-  return answers[0] === answers[1] ? answers[0] : undefined;
+  return answers.every((a) => a === answers[0]) ? answers[0] : undefined;
 }
 
 test(
@@ -176,7 +179,8 @@ test(
     for (let c = 0; c < cases; c++) {
       const rows = timeRows(r);
       const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
-      const minHeight = 16 + 4 * fontSize + 16;
+      // The options-only minimum, so the degrade band (IH < 2F) is generated too.
+      const minHeight = Math.max(16, fontSize / 2) + 14 + fontSize + 1;
       const options: PlotOptions = {
         width: 120 + Math.floor(r() * 1480),
         height: Math.ceil(minHeight + r() * (800 - minHeight)),
