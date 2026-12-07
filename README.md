@@ -279,8 +279,10 @@ iterables, to presets inside it).
   own: in an auto-width table cell, `inline-block`, a float or a flex item, give it (or its
   box) a width, or it collapses.
 - **Content-Security-Policy.** Custom `sizes` add an inline `<style>`, which a strict
-  `style-src` blocks; every render then shows, stacked. The default sizes need no inline
-  style (their rules are in `stylesheet`), or allow the style by hash or nonce.
+  `style-src` blocks; every render then shows, stacked. Use the default sizes (their rules
+  are in `stylesheet`), or allow the scoped style by its hash (it is the same for the same
+  size list). Under a strict CSP, serve `stylesheet` itself from a CSS file, or allow it by
+  hash too.
 
 ## Theming
 
