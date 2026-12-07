@@ -12,7 +12,7 @@ import { dot } from "../marks/dot.ts";
 import { line } from "../marks/line.ts";
 import type { Mark } from "../marks/mark.ts";
 import { plot } from "../plot.ts";
-import { SHARED, checkOptions, lastPresent, plotFields } from "./options.ts";
+import { SHARED, checkOptions, plotFields } from "./options.ts";
 import type { PresetOptions } from "./options.ts";
 
 export interface LineChartOptions<T> extends PresetOptions {
@@ -35,6 +35,28 @@ function inDateRange(l: Mark): boolean {
     if (run >= 2) return true;
   }
   return false;
+}
+
+/**
+ * The latest-point dot's row: the last point `line` draws, read from its own channels
+ * (already coerced as the line reads them), y > 0 on log, x inside the Date range on utc; a time x comes back as a Date, so
+ * the dot's channel takes the line's kind. Undefined when there is none.
+ */
+function lastPresent(
+  line: Mark,
+  log = false,
+  utc = false,
+): { x: number | Date; y: number } | undefined {
+  const { x, y } = line.channels;
+  if (!x || !y || x.kind === "ordinal" || y.kind === "ordinal") return undefined;
+  for (let k = y.values.length - 1; k >= 0; k--) {
+    const xv = x.values[k]!;
+    const yv = y.values[k]!;
+    if (!Number.isFinite(xv) || !Number.isFinite(yv) || (log && yv <= 0)) continue;
+    if (utc && Math.abs(xv) > MAX_TIME) continue; // missing on a utc x (the Date range)
+    return { x: x.kind === "time" ? new Date(xv) : xv, y: yv };
+  }
+  return undefined;
 }
 
 /** An area to the frame bottom, a monotone line and a glow dot on the last present point. */
