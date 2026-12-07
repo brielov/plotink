@@ -14,7 +14,7 @@ import { defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
-import { badNumber, checkFinite, fail, unsupported } from "../errors.ts";
+import { badNumber, checkBoolean, checkFinite, fail, unsupported } from "../errors.ts";
 import { MISSING } from "../marks/channel.ts";
 import { hasRun } from "../marks/mark.ts";
 import type { Mark } from "../marks/mark.ts";
@@ -180,6 +180,11 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
   }
   if (o.type === "log" && o.zero === true) fail(`${axis}.zero cannot apply to a log scale`);
   if (typeof o.nice === "number") checkFinite(`${axis}.nice`, o.nice);
+  else checkBoolean(`${axis}.nice`, o.nice);
+  for (const k of ["zero", "axis", "grid"] as const) checkBoolean(`${axis}.${k}`, o[k]);
+  if (o.tickFormat !== undefined && typeof o.tickFormat !== "function") {
+    fail(`${axis}.tickFormat must be a function`);
+  }
 }
 
 function validate(o: PlotOptions): void {
@@ -196,6 +201,7 @@ function validate(o: PlotOptions): void {
       fail(`marks[${i}] is not a mark`);
     }
   });
+  checkBoolean("stretch", o.stretch);
   // Options only, so data never decides it: a dot's circles cannot stretch.
   if (o.stretch === true && o.marks.some((m) => m.kind === "dot")) {
     fail("dot cannot be used in a stretch plot");

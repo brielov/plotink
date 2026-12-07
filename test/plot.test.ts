@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { measure, sans } from "../src/engine/metrics.ts";
-import { line, lineY, plot } from "../src/index.ts";
+import { areaY, dot, line, lineY, plot } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { assertWellFormed, parseXml } from "./oracles/xml.ts";
@@ -472,4 +472,26 @@ describe("axes off (CP6 review)", () => {
     const hinted = resolve({ width: 800, height: 300, font: { size: 30 }, marks: [lineY(ys)] })!;
     expect(big.y.ticks.length).toBeGreaterThan(hinted.y.ticks.length);
   });
+});
+
+test("boolean options and tickFormat are checked (M3 acceptance F1, R1)", () => {
+  const at = (o: object) => () =>
+    plot({ width: 300, height: 150, marks: [lineY([1, 2, 3])], ...o } as never);
+  const msg = (name: string) => `charts-svg: ${name} must be a boolean`;
+  expect(at({ stretch: "yes" })).toThrow(msg("stretch"));
+  expect(at({ y: { grid: "no" } })).toThrow(msg("y.grid"));
+  expect(at({ x: { axis: 0 } })).toThrow(msg("x.axis"));
+  expect(at({ y: { zero: "true" } })).toThrow(msg("y.zero"));
+  expect(at({ y: { nice: "yes" } })).toThrow(msg("y.nice"));
+  expect(at({ y: { tickFormat: "%d" } })).toThrow("charts-svg: y.tickFormat must be a function");
+  // Checked even when the axis is off: options never depend on what draws.
+  expect(at({ x: { axis: false, tickFormat: 3 } })).toThrow(
+    "charts-svg: x.tickFormat must be a function",
+  );
+  expect(() => areaY([1, 2], { fade: "yes" } as never)).toThrow(msg("fade"));
+  expect(() => dot([1, 2], { glow: 1 } as never)).toThrow(msg("glow"));
+  // Valid forms still pass.
+  expect(
+    at({ stretch: false, y: { grid: false, nice: 5, zero: true }, x: { axis: false } })(),
+  ).toContain("<svg");
 });

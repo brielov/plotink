@@ -21,3 +21,8 @@ export function checkFinite(name: string, v: unknown): void {
   if (typeof v !== "number") fail(`${name} must be a number`);
   if (!Number.isFinite(v)) badNumber(`${name} must be a finite number`);
 }
+
+/** Throws unless `v` is undefined or a boolean (`grid: "no"` would otherwise read as on). */
+export function checkBoolean(name: string, v: unknown): void {
+  if (v !== undefined && typeof v !== "boolean") fail(`${name} must be a boolean`);
+}

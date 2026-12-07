@@ -7,7 +7,7 @@
 import { areaPath } from "../engine/curve.ts";
 import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
-import { fail } from "../errors.ts";
+import { checkBoolean, fail } from "../errors.ts";
 import { identity, index, numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { Channel, NumberChannel } from "./channel.ts";
 import { fadeMask } from "./defs.ts";
@@ -36,6 +36,7 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
   const d = rows(data, "areaY");
   if (typeof options !== "object" || options === null) fail("areaY options must be an object");
   checkFill(options);
+  checkBoolean("fade", options.fade);
   const curve = checkCurve(options.curve);
   const baseline = options.baseline ?? "zero";
   if (baseline !== "zero" && baseline !== "frame") fail(`baseline must be "zero" or "frame"`);

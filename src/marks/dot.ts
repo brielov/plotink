@@ -6,7 +6,7 @@
  */
 
 import { defined } from "../engine/scale.ts";
-import { badNumber, fail } from "../errors.ts";
+import { badNumber, checkBoolean, fail } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
 import { identity, index, numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { Channel } from "./channel.ts";
@@ -27,6 +27,7 @@ const CORE = 0.4;
 export function dot<T>(data: Iterable<T>, options: DotOptions<T>): Mark {
   const d = rows(data, "dot");
   if (typeof options !== "object" || options === null) fail("dot options must be an object");
+  checkBoolean("glow", options.glow);
   checkFill(options);
   const r = options.r ?? 3;
   if (typeof r !== "number" || !(r >= 0 && r < Infinity))
