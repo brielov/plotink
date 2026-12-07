@@ -51,13 +51,15 @@ function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.N
  * A cached `Intl.DateTimeFormat` in UTC for an already resolved locale. Always Gregorian:
  * the ticks sit on Gregorian days, months and years, so a locale whose default calendar is
  * another (fa-IR, ar-SA) keeps its digits and names but not its year and month boundaries.
+ * `key` is the options' cache key, for callers that format per tick and compute it once.
  */
 export function dateFormat(
   locale: string,
   options: Intl.DateTimeFormatOptions,
+  key = JSON.stringify(options),
 ): Intl.DateTimeFormat {
   return cached(
-    `d|${locale}|${JSON.stringify(options)}`,
+    `d|${locale}|${key}`,
     () => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC", calendar: "gregory" }),
   );
 }

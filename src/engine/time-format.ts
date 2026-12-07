@@ -28,10 +28,11 @@ type TimeLabel = readonly [string] | readonly [string, string];
 type Part = (t: number, locale: string) => string;
 
 const pad = (v: number, width: number) => String(v).padStart(width, "0");
-const intl =
-  (options: Intl.DateTimeFormatOptions): Part =>
-  (t, locale) =>
-    dateFormat(locale, options).format(t);
+const intl = (options: Intl.DateTimeFormatOptions): Part => {
+  // The cache key once per format, not per tick (perf log, full pass).
+  const key = JSON.stringify(options);
+  return (t, locale) => dateFormat(locale, options, key).format(t);
+};
 
 const year = intl({ year: "numeric" });
 const month = intl({ month: "short" });
