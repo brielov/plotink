@@ -116,7 +116,9 @@ export function responsive(render: (size: Size) => string, sizes?: readonly Size
   const empty = renders.filter((r) => r === "").length;
   if (empty === renders.length) return "";
   if (empty > 0)
-    fail("responsive renders disagree on drawability (pass an array, not a one-shot iterable)");
+    fail(
+      "responsive renders disagree on drawability (pass an array, not a one-shot iterable; or data lies ~1e6 widths outside an explicit domain)",
+    );
   let cls = DEFAULT_CLASS;
   let style = "";
   if (!sameSizes(list, DEFAULT_SIZES)) {
