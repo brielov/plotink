@@ -134,7 +134,10 @@ function extent(
       if (c.kind === "ordinal" || c.band) unsupported("a band scale");
       bound = true;
       if (c.baseline === "zero") zero = true;
-      for (const v of c.values) {
+      // Index loop: for…of over a typed array is ~16× slower in JSC (perf-log, M1 guard).
+      const values = c.values;
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i]!;
         if (!Number.isFinite(v)) continue;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
