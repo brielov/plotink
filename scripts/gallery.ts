@@ -15,8 +15,11 @@ import { stylesheet } from "../src/index.ts";
 // its last rule; the gallery replaces it with the same tokens on `.dark`.
 const MEDIA = "@media (prefers-color-scheme: dark){";
 const at = stylesheet.lastIndexOf(MEDIA);
-const DARK = /^:where\(:root\)\{([^}]*)\}/.exec(stylesheet.slice(at + MEDIA.length));
-if (at < 0 || !DARK) throw new Error("gallery: the stylesheet's dark token block was not found");
+// Exactly the token block and the standalone root colour, or the rewrite would drop rules.
+const DARK = /^:where\(:root\)\{([^}]*)\}\.chart:root\{[^}]*\}\}$/.exec(
+  stylesheet.slice(at + MEDIA.length),
+);
+if (at < 0 || !DARK) throw new Error("gallery: the stylesheet's dark block changed shape");
 const scoped = `${stylesheet.slice(0, at)}.dark{${DARK[1]}}`;
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -47,11 +50,14 @@ const page = (title: string, css: string, body: string) =>
 ${body}
 `;
 
-const pair = (html: string, stack?: true) =>
-  `<div class="pair${stack ? " stack" : ""}"><div class="light">${html}</div><div class="dark">${html}</div></div>`;
+const pair = (html: string) =>
+  `<div class="pair"><div class="light">${html}</div><div class="dark">${html}</div></div>`;
 
 const scenarioPanels = sections()
-  .map((s) => `<section><h2>${escape(s.title)}</h2>${pair(s.html, s.stack)}</section>`)
+  .map(
+    (s) =>
+      `<section><h2>${escape(s.title)}</h2><div class="pair${s.stack ? " stack" : ""}"><div class="light">${s.html("l")}</div><div class="dark">${s.html("d")}</div></div></section>`,
+  )
   .join("\n");
 
 const fixturePanels = fixtures
@@ -82,7 +88,7 @@ const scheme = page(
     "@media (prefers-color-scheme: dark){body{background:#121212;color:#e6edf3}" +
     ":root{--usd:#4493f8;--eur:#ab7df8;--brl:#3fb950;--ars:#f0883e}}",
   sections()
-    .map((s) => `<section><h2>${escape(s.title)}</h2>${s.html}</section>`)
+    .map((s) => `<section><h2>${escape(s.title)}</h2>${s.html("s")}</section>`)
     .join("\n"),
 );
 const svg = embed();

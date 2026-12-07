@@ -48,7 +48,8 @@ const svg = plot({
 - Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
   text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
   `chart-dot`, `chart-rule`, `chart-grid`, `chart-zero`, `chart-axis`, `chart-tick`,
-  `chart-stretch`) let you restyle it.
+  `chart-stretch`) let you restyle it. With `stylesheet` on the page, tick labels, grid
+  and the zero line take the tokens in Theming instead.
 
 ### `plot(options)`
 
@@ -270,6 +271,17 @@ defaults need `stylesheet`. Without container-query support every size shows. `r
 must agree with itself: all `""` gives `""`, some `""` throws (pass arrays, not one-shot
 iterables, to presets inside it).
 
+- **The same figure twice on a page** (main column and sidebar, tabs): give each copy its
+  own `id` (`lineChart(data, { ...opts, id: "main", ...size })`; see Ids). Otherwise a
+  copy's hidden renders can own the fade and glow masks another copy shows, and those
+  paint solid.
+- **Shrink-to-fit containers.** The figure is a size container, so it has no width of its
+  own: in an auto-width table cell, `inline-block`, a float or a flex item, give it (or its
+  box) a width, or it collapses.
+- **Content-Security-Policy.** Custom `sizes` add an inline `<style>`, which a strict
+  `style-src` blocks; every render then shows, stacked. The default sizes need no inline
+  style (their rules are in `stylesheet`), or allow the style by hash or nonce.
+
 ## Theming
 
 Add `stylesheet` once per page (`<style>${stylesheet}</style>`). It sizes charts to their
@@ -301,13 +313,15 @@ const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 })
 `standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
 `viewBox`, and the CSS in a `<style>`, so the file renders on its own, light and dark,
 without the host page's CSS. Inside an `<img>`, `prefers-color-scheme` is the browser's,
-not the host page's. `standalone("")` is `""`.
+not the host page's. `standalone("")` is `""`. A standalone file has no container colour,
+so marks default to `#0969da` (`#4493f8` in dark) unless `--chart-color` is set; for other
+colours, pass your own `css`.
 
 ## Development
 
 ```sh
 bun run gate            # typecheck, lint, tests, size ceiling, bench --check (speed targets, vertex bounds)
-bun run gallery         # writes gallery/index.html (add --serve to serve it; PORT=…)
+bun run gallery         # writes gallery/index.html, scheme.html, embed.svg (--serve to serve them; PORT=…)
 bun run bench           # render-time workloads
 CHARTS_SVG_LONG=1 bun test   # oracle tests at their long budgets
 ```

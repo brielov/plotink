@@ -31,32 +31,45 @@ function walk(n: number, seed: number, start = 1000): number[] {
 const day = (i: number) => new Date(Date.UTC(2024, 0, 1 + i));
 const history = walk(365, 7).map((sell, i) => ({ date: day(i), sell }));
 
-/** Scenario 1: a responsive detail chart. */
-export const detail = () =>
+/**
+ * Scenario 1: a responsive detail chart. `id` keeps each copy's def ids its own (README
+ * "Ids", architecture R3): a copy's hidden renders must not own the masks another uses.
+ */
+export const detail = (id?: string) =>
   responsive((size) =>
-    lineChart(history, { x: "date", y: "sell", label: "Daily sell price", ...size }),
+    lineChart(history, { x: "date", y: "sell", label: "Daily sell price", id, ...size }),
   );
 
 const FRAMES = [320, 375, 414, 600, 768, 1200];
 
 /** Scenario 2: three series from page tokens, one too short to draw; the key matches. */
-function comparison(): string {
-  const gap = (seed: number) => walk(120, seed, 5).map((y, i) => ({ x: day(i), y }));
-  const series: SeriesInput[] = [
-    { data: gap(1), color: "var(--usd)", label: "USD" },
-    { data: gap(2), color: "var(--eur)", label: "EUR" },
-    { data: [{ x: day(0), y: 4 }], color: "var(--brl)", label: "BRL" },
-    { data: gap(3), color: "var(--ars)", label: "ARS" },
-  ];
+const gap = (seed: number) => walk(120, seed, 5).map((y, i) => ({ x: day(i), y }));
+const series: SeriesInput[] = [
+  { data: gap(1), color: "var(--usd)", label: "USD" },
+  { data: gap(2), color: "var(--eur)", label: "EUR" },
+  { data: [{ x: day(0), y: 4 }], color: "var(--brl)", label: "BRL" },
+  { data: gap(3), color: "var(--ars)", label: "ARS" },
+];
+function comparison(id: string): string {
   // The README predicate: build the key from exactly the series the chart draws.
   const drawn = series.filter((s) => line(s.data, { x: "x", y: "y" }).drawable);
   const key = drawn
     .map((s) => `<li style="color:${s.color}">● <span>${s.label}</span></li>`)
     .join("");
   const chart = responsive((size) =>
-    multiLineChart(series, { label: "Exchange-rate gaps", suffix: "%", ...size }),
+    multiLineChart(series, { label: "Exchange-rate gaps", suffix: "%", id, ...size }),
   );
-  return `<ul class="key">${key}</ul>${chart}`;
+  return `<div><ul class="key">${key}</ul>${chart}</div>`;
+}
+
+/** A figure at each frame width, then in a three-column grid; every copy with its own id. */
+function framed(name: string, fig: (id: string) => string, panel: string): string {
+  const frames = FRAMES.map(
+    (w) =>
+      `<div class="frame" style="width:${w}px"><small>${w} px</small>${fig(`${name}${w}${panel}`)}</div>`,
+  ).join("");
+  const grid = [1, 2, 3].map((k) => `<div>${fig(`${name}g${k}${panel}`)}</div>`).join("");
+  return `${frames}<p>In a grid cell (three columns):</p><div class="grid3">${grid}</div>`;
 }
 
 /** Scenario 4: list rows; colours from CSS `color`; no label, so hidden from AT. */
@@ -80,34 +93,42 @@ export const embed = () =>
 
 export interface Section {
   readonly title: string;
-  readonly html: string;
+  /** The section's markup for one panel ("l" or "d"); ids differ per panel. */
+  readonly html: (panel: string) => string;
   /** Too wide for side-by-side panels: show light above dark. */
   readonly stack?: true;
 }
 
 export function sections(): Section[] {
-  const fig = detail();
   return [
     {
-      title: "Scenario 1: detail page, responsive, at frames 320–1200 px",
-      html: FRAMES.map(
-        (w) => `<div class="frame" style="width:${w}px"><small>${w} px</small>${fig}</div>`,
-      ).join(""),
+      title: "Scenario 1: detail page, responsive, at frames 320–1200 px and in a grid cell",
+      html: (p) => framed("d", detail, p),
       stack: true,
     },
     {
-      title: "Scenario 1 in a grid cell (three columns)",
-      html: `<div class="grid3"><div>${fig}</div><div>${fig}</div><div>${fig}</div></div>`,
+      title: "R3: the same responsive chart in a main column and a sidebar, each with its own id",
+      html: (p) =>
+        `<div class="pair-r3"><main>${detail(`rm${p}`)}</main><aside>${detail(`ra${p}`)}</aside></div>`,
     },
     {
-      title: "R3: the same responsive chart in a main column and a sidebar",
-      html: `<div class="pair-r3"><main>${fig}</main><aside>${fig}</aside></div>`,
+      title:
+        "R3 hazard, for comparison: two copies without ids (the 320 px copy comes first, so the 600 px copy's glow and fade masks sit in its hidden render)",
+      html: () =>
+        `<div class="frame" style="width:320px">${detail()}</div><div class="frame" style="width:600px">${detail()}</div>`,
+      stack: true,
     },
-    { title: "Scenario 2: comparison, page tokens, a short series left out", html: comparison() },
-    { title: "Scenario 4: list rows (stretch, coloured by CSS color)", html: rows() },
     {
-      title: "Scenario 5: standalone .svg as <img> (its own stylesheet, no page CSS)",
-      html: '<img src="embed.svg" alt="Embedded chart" width="560" height="280">',
+      title:
+        "Scenario 2: comparison, page tokens, a short series left out, at frames and in a grid cell",
+      html: (p) => framed("c", comparison, p),
+      stack: true,
+    },
+    { title: "Scenario 4: list rows (stretch, coloured by CSS color)", html: () => rows() },
+    {
+      title:
+        "Scenario 5: standalone .svg as a bare <img> (its own stylesheet and size, no page CSS)",
+      html: () => '<img src="embed.svg" alt="Embedded chart">',
     },
   ];
 }
