@@ -124,7 +124,7 @@ function ordinalFrom<T>(
   start: number,
   scale: "x" | "y",
 ): ChannelData & { kind: "ordinal" } {
-  const index = new Map<string | number, number>();
+  const codeOf = new Map<string | number, number>();
   const keys: (string | number)[] = [];
   const codes = new Uint32Array(data.length).fill(MISSING);
   let kind: KeyKind | undefined;
@@ -136,8 +136,8 @@ function ordinalFrom<T>(
     if (k !== kind) continue;
     const key =
       k === "string" ? String(v) : k === "number" ? (v as number) : clip((v as Date).getTime());
-    let code = index.get(key);
-    if (code === undefined) index.set(key, (code = keys.push(key) - 1));
+    let code = codeOf.get(key);
+    if (code === undefined) codeOf.set(key, (code = keys.push(key) - 1));
     codes[i] = code;
   }
   // A channel with no keys carries any keyKind; plot ignores it (keys.length === 0).
