@@ -129,7 +129,7 @@ export function linearScale(
     [r0, r1] = [r1, r0];
   }
   const span = d1 - d0;
-  const constant = span ? Number.NaN : Number.isNaN(span) ? Number.NaN : 0.5;
+  const constant = Number.isNaN(span) ? Number.NaN : 0.5;
   return {
     type: "linear",
     bandwidth: 0,
