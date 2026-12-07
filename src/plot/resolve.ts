@@ -27,8 +27,7 @@ import {
   unsupported,
 } from "../errors.ts";
 import { MISSING } from "../marks/channel.ts";
-import { hasRun } from "../marks/mark.ts";
-import type { Mark } from "../marks/mark.ts";
+import type { ChannelData, Mark } from "../marks/mark.ts";
 
 /** Projects plain numbers through a scale. */
 export function project(values: readonly number[], scale: Scale): Float64Array {
@@ -543,6 +542,51 @@ function countOf(o: ScaleOptions, hint: number): number {
 }
 
 /**
+ * Whether some `minRun` consecutive points have every channel defined once projected:
+ * `hasRun` over the projected columns, projected a chunk at a time and stopped at the first
+ * run, so a drawable series pays for its first points, not all of them (render projects
+ * them again; perf log, full pass). A missing or out-of-domain band key is undefined.
+ */
+function projectedRun(
+  channels: readonly ChannelData[],
+  minRun: number,
+  xBand: Float64Array | undefined,
+  xScale: Scale,
+  yScale: Scale,
+): boolean {
+  const first = channels[0]!;
+  const n = first.kind === "ordinal" ? first.codes.length : first.values.length;
+  const chunk = Math.min(n, 256);
+  const buffers = channels.map(() => new Float64Array(chunk));
+  let run = 0;
+  for (let start = 0; start < n; start += chunk) {
+    const end = Math.min(n, start + chunk);
+    for (let j = 0; j < channels.length; j++) {
+      const c = channels[j]!;
+      const out = buffers[j]!;
+      if (c.kind === "ordinal") {
+        for (let i = start; i < end; i++) {
+          const code = c.codes[i]!;
+          out[i - start] = code === MISSING || !xBand ? Number.NaN : xBand[code]!;
+        }
+      } else {
+        (c.scale === "x" ? xScale : yScale).project(
+          c.values.subarray(start, end),
+          out.subarray(0, end - start),
+        );
+      }
+    }
+    for (let i = 0; i < end - start; i++) {
+      let all = true;
+      for (let j = 0; j < buffers.length && all; j++) all = defined(buffers[j]![i]!);
+      if (!all) run = 0;
+      else if (++run >= minRun) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Resolves `options` into scales and layout, or returns undefined when the chart has
  * nothing to draw (plot then returns ""). Throws only for programmer errors.
  */
@@ -770,23 +814,11 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     const xBands: (Float64Array | undefined)[] = [];
     for (const mark of marks) {
       const xBand = bandOf(mark);
-      const columns: Float64Array[] = [];
-      for (const c of Object.values(mark.channels)) {
-        if (c.kind === "ordinal") {
-          // A missing key (MISSING, or outside the domain) is an undefined point.
-          const out = new Float64Array(c.codes.length);
-          for (let i = 0; i < out.length; i++) {
-            const code = c.codes[i]!;
-            out[i] = code === MISSING || !xBand ? Number.NaN : xBand[code]!;
-          }
-          columns.push(out);
-          continue;
-        }
-        const out = new Float64Array(c.values.length);
-        (c.scale === "x" ? xScale : yScale).project(c.values, out);
-        columns.push(out);
-      }
-      const ok = columns.length === 0 ? mark.drawable : hasRun(columns, mark.minRun, defined);
+      const channels = Object.values(mark.channels);
+      const ok =
+        channels.length === 0
+          ? mark.drawable
+          : projectedRun(channels, mark.minRun, xBand, xScale, yScale);
       if (ok) {
         drawable.push(mark);
         xBands.push(xBand);

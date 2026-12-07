@@ -617,3 +617,16 @@ test("an axis thinned from thousands of keys or explicit ticks keeps labels when
     }
   }
 });
+
+test("drawability finds a run that spans the projection's chunks, and only a real run", () => {
+  const size = { width: 400, height: 200 };
+  for (const at of [0, 254, 255, 256, 510, 598]) {
+    const v: (number | null)[] = Array.from({ length: 600 }, () => null);
+    v[at] = 1;
+    v[at + 1] = 2;
+    expect(plot({ ...size, marks: [lineY(v)] }), `run at ${at}`).toContain("<path");
+    // Alternating points never make a run of two.
+    const lone = Array.from({ length: 600 }, (_, i) => (i % 2 === 0 ? 1 : null));
+    expect(plot({ ...size, marks: [lineY(lone)] })).toBe("");
+  }
+});
