@@ -151,6 +151,7 @@ function validate(o: PlotOptions): void {
   positive("width", o.width);
   positive("height", o.height);
   if (o.font?.size !== undefined) positive("font.size", o.font.size);
+  if (o.font?.metrics !== undefined) checkMetrics(o.font.metrics);
   for (const [k, v] of Object.entries(o.margin ?? {})) {
     checkFinite(`margin.${k}`, v);
     if (v !== undefined && v < 0) badNumber(`margin.${k} must be ≥ 0`);
@@ -222,6 +223,21 @@ function domainOf(
   const count = o.nice === true ? 10 : o.nice;
   // d3's nice keeps a domain whose span overflows as it is, so this stays finite.
   return type === "utc" ? utcNice(d, count) : niceDomain(d, count);
+}
+
+/** A width table: 224 finite advances (code points 32–255) and a finite fallback, in em. */
+function checkMetrics(t: FontMetrics): void {
+  const w = (t as Partial<FontMetrics> | null)?.widths as unknown;
+  const ok =
+    (Array.isArray(w) || w instanceof Float32Array || w instanceof Float64Array) &&
+    w.length >= 224 &&
+    Array.prototype.every.call(w, (v: unknown) => typeof v === "number" && v >= 0 && v < Infinity);
+  const fallback = (t as Partial<FontMetrics> | null)?.fallback;
+  if (!ok || typeof fallback !== "number" || !(fallback >= 0 && fallback < Infinity)) {
+    fail(
+      "font.metrics must be { widths, fallback } with 224 finite widths (import { sans, mono })",
+    );
+  }
 }
 
 /**
@@ -336,7 +352,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     let ticks = all;
     for (let round = 0; ; round++) {
       const labels = labelsFor(o, type, d, ticks, count, locale, lines);
-      if (ok(ticks, labels)) return { ticks, labels };
+      // Never a single label: under two, the axis shows none (degrade rule).
+      if (ok(ticks, labels)) return { ticks, labels: ticks.length < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
       if (Array.isArray(o.ticks)) {

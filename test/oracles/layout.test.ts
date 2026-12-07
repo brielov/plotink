@@ -89,6 +89,10 @@ function checkLayout(svg: string, font: number, where: string): Box[] {
     )
       throw new Error(`label outside the viewBox at ${where}: ${JSON.stringify(b)}`);
   }
+  // Never a single label on an axis (degrade rule: under two, none).
+  for (const axis of ["x", "y"] as const)
+    if (bs.filter((b) => b.axis === axis && b.row === 0).length === 1)
+      throw new Error(`a lone ${axis} label at ${where}`);
   // Same-axis gaps: y consecutive vertically; x per row, consecutive horizontally.
   const ys = bs.filter((b) => b.axis === "y").sort((a, b) => a.y0 - b.y0);
   for (let i = 1; i < ys.length; i++)

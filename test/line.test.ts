@@ -233,3 +233,32 @@ describe("time layout", () => {
     expect(chart({ x: { axis: false }, y: { axis: false } }).margin.bottom).toBe(0);
   });
 });
+
+describe("acceptance fixes (M2)", () => {
+  const days = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ date: day(i), sell: 1000 + 300 * Math.sin(i / 20) }));
+  test("an axis never shows a single label: under two, it shows none", () => {
+    for (const n of [20, 30, 400])
+      for (let width = 40; width <= 140; width += 2)
+        for (const height of [60, 80, 200]) {
+          const r = resolve({ width, height, marks: [line(days(n), { x: "date", y: "sell" })] })!;
+          expect([r.x.labels.length, r.y.labels.length]).not.toContain(1);
+        }
+  });
+  test("font.metrics must be a width table", () => {
+    const bad = [
+      "sans",
+      {},
+      { widths: [1, 2], fallback: 0.5 },
+      { widths: "7q7q", fallback: 0.584 },
+      { widths: new Float32Array(224).fill(Number.NaN), fallback: 0.5 },
+      { widths: new Float32Array(224).fill(0.5), fallback: Number.NaN },
+    ];
+    for (const metrics of bad)
+      expect(() =>
+        plot({ ...base, font: { metrics: metrics as never }, marks: [lineY([1, 2])] }),
+      ).toThrow(/^charts-svg: font\.metrics/);
+    const ok = { widths: new Float32Array(224).fill(0.5), fallback: 0.5 };
+    expect(plot({ ...base, font: { metrics: ok }, marks: [lineY([1, 2])] })).toContain("<svg");
+  });
+});
