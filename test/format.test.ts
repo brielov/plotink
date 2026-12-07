@@ -239,3 +239,36 @@ describe("time labels in locales whose default calendar is not Gregorian", () =>
     });
   }
 });
+
+describe("time labels in locales with native digits", () => {
+  const texts = (svg: string) =>
+    [...(svg.match(/chart-axis-x[\s\S]*?<\/g>/)?.[0] ?? "").matchAll(/>([^<]+)</g)].map(
+      (m) => m[1]!,
+    );
+  const t0 = Date.UTC(2024, 0, 1, 10, 30);
+  // One domain per interval that labels through Intl or the padded parts: ms, s, min, h, day, month, year.
+  const spans = [
+    40,
+    60_000,
+    3_600_000,
+    86_400_000,
+    30 * 86_400_000,
+    300 * 86_400_000,
+    5 * 365 * 86_400_000,
+  ];
+  for (const locale of ["fa-IR", "ar-EG"]) {
+    test(`${locale}: no ASCII digit in any time label`, () => {
+      for (const span of spans) {
+        const rows = [
+          { d: new Date(t0), v: 1 },
+          { d: new Date(t0 + span), v: 2 },
+        ];
+        const labels = texts(
+          plot({ width: 720, height: 260, locale, marks: [line(rows, { x: "d", y: "v" })] }),
+        );
+        expect(labels.length).toBeGreaterThan(0);
+        expect(`${span}: ${labels.filter((l) => /[0-9]/.test(l)).join("|")}`).toBe(`${span}: `);
+      }
+    });
+  }
+});

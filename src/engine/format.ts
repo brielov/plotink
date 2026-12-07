@@ -62,6 +62,11 @@ export function dateFormat(
   );
 }
 
+/** `v` zero-padded to `width` digits in the locale's digits (time labels' `:05`, `.250`). */
+export function paddedInteger(v: number, width: number, locale: string): string {
+  return numberFormat(locale, { minimumIntegerDigits: width, useGrouping: false }).format(v);
+}
+
 function fixed(locale: string, digits: number): Intl.NumberFormat {
   return numberFormat(locale, {
     minimumFractionDigits: digits,

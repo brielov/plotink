@@ -4,7 +4,7 @@
  * Each label is one or two lines; line 2 shows only where it changes (the year line, D10).
  */
 
-import { dateFormat } from "./format.ts";
+import { dateFormat, paddedInteger } from "./format.ts";
 import {
   at,
   DAY,
@@ -39,12 +39,13 @@ const day = intl({ day: "numeric" });
 const hour = intl({ hour: "numeric" });
 const hourMinute = intl({ hour: "numeric", minute: "2-digit" });
 const monthDay = intl({ month: "short", day: "numeric" });
-// Intl does not zero-pad a lone second or minute, so these are assembled here.
-const seconds: Part = (t) => `:${pad(at(t).getUTCSeconds(), 2)}`;
-const millis: Part = (t) => `.${pad(at(t).getUTCMilliseconds(), 3)}`;
-const minuteSeconds: Part = (t) => {
+// Intl does not zero-pad a lone second or minute, so these are assembled here, in the
+// locale's digits like the Intl line beneath them.
+const seconds: Part = (t, l) => `:${paddedInteger(at(t).getUTCSeconds(), 2, l)}`;
+const millis: Part = (t, l) => `.${paddedInteger(at(t).getUTCMilliseconds(), 3, l)}`;
+const minuteSeconds: Part = (t, l) => {
   const d = at(t);
-  return `:${pad(d.getUTCMinutes(), 2)}:${pad(d.getUTCSeconds(), 2)}`;
+  return `:${paddedInteger(d.getUTCMinutes(), 2, l)}:${paddedInteger(d.getUTCSeconds(), 2, l)}`;
 };
 
 /** Plot's `utcFormatIntervals`: interval, largest tick step it may label, formats. */
