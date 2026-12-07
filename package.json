@@ -42,7 +42,7 @@
     "size": "bun scripts/size.ts",
     "bench": "bun scripts/bench.ts",
     "gallery": "bun scripts/gallery.ts",
-    "gate": "bun check && oxlint && bun test && bun scripts/size.ts"
+    "gate": "bun check && oxlint && bun test && bun scripts/size.ts && bun scripts/bench.ts --check"
   },
   "devDependencies": {
     "@observablehq/plot": "^0.6.19",

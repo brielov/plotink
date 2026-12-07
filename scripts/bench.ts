@@ -1,4 +1,11 @@
-/** Render-time workloads. Median of repeated runs after warm-up; results go to docs/perf-log.md. */
+/**
+ * Render-time workloads: median of repeated runs after warm-up; results go to
+ * docs/perf-log.md. With `--check` (the gate, I11), a workload with a target fails when its
+ * median misses the target in three consecutive attempts, and every output is checked once:
+ * non-empty when drawable, and for the thinning workloads at most 4 × (⌈width⌉ + 1 + g)
+ * vertices per path, g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
+ * never fires fails.
+ */
 import { areaY, barY, dot, line, lineY, plot } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 
@@ -39,6 +46,12 @@ const band = daily(365).map((r, i) => ({
 }));
 const multi = [0, 1, 2].map((k) => series(1825).map((y, x) => ({ x, y: y + k * 40 })));
 const bars = series(500).map((v, i) => ({ i, v: v - 1000 }));
+const everySecond = large.map((v, i) => (i % 2 === 1 ? Number.NaN : v));
+const everyThird = large.map((v, i) => (i % 3 === 2 ? Number.NaN : v));
+const descending = large.map((y, i) => ({ x: large.length - i, y }));
+const constant = large.map(() => 42);
+const huge = large.map((v) => v * 1e15);
+const extreme = large.map((_, i) => 1e308 * (0.5 + 0.4 * Math.sin(i / 300)));
 // Data is generated outside the timing; the timed run builds the marks and renders, as a
 // server does per request.
 const at =
@@ -48,22 +61,42 @@ const at =
     height,
     marks: marks(),
   });
-const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
-  ["typical: 365 points, 720×260", at(() => [lineY(year)]), 200],
-  [
-    "typical utc: 365 Date rows, 720×260 (target < 1 ms)",
-    at(() => [line(yearRows, { x: "date", y: "sell" })]),
-    200,
-  ],
-  [
-    "utc 15-year daily: 5475 Date rows, 800×320 (recorded only)",
-    at(() => [line(fifteenRows, { x: "date", y: "sell" })], 800, 320),
-    50,
-  ],
-  ["large: 100k points, 720×260", at(() => [lineY(large)]), 20],
-  [
-    "sparkline: 30 points, 120×32, stretch (target < 0.1 ms)",
-    () => ({
+interface Workload {
+  name: string;
+  options: () => PlotOptions;
+  runs: number;
+  /** Median target in ms, checked by `--check`. */
+  target?: number;
+  /** Values whose gaps bound the thinned output; set on the thinning workloads. */
+  thins?: readonly number[];
+  /** The chart is "": no mark has anything to draw. */
+  empty?: true;
+}
+
+const workloads: Workload[] = [
+  { name: "typical: 365 points, 720×260", options: at(() => [lineY(year)]), runs: 200 },
+  {
+    name: "typical utc: 365 Date rows, 720×260",
+    options: at(() => [line(yearRows, { x: "date", y: "sell" })]),
+    runs: 200,
+    target: 1,
+  },
+  {
+    name: "utc 15-year daily: 5475 Date rows, 800×320",
+    options: at(() => [line(fifteenRows, { x: "date", y: "sell" })], 800, 320),
+    runs: 50,
+    thins: fifteenRows.map((r) => r.sell),
+  },
+  {
+    name: "large: 100k points, 720×260",
+    options: at(() => [lineY(large)]),
+    runs: 20,
+    target: 20,
+    thins: large,
+  },
+  {
+    name: "sparkline: 30 points, 120×32, stretch",
+    options: () => ({
       width: 120,
       height: 32,
       stretch: true,
@@ -73,11 +106,12 @@ const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
         lineY(spark, { curve: "monotone-x", strokeWidth: 1.5 }),
       ],
     }),
-    1000,
-  ],
-  [
-    "band chart: 4 channels × 365, 720×260 (target < 2 ms)",
-    () => ({
+    runs: 1000,
+    target: 0.1,
+  },
+  {
+    name: "band chart: 4 channels × 365, 720×260",
+    options: () => ({
       width: 720,
       height: 260,
       label: "Rate",
@@ -91,11 +125,12 @@ const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
         dot([band.at(-1)!], { x: "date", y: "rate", glow: true, fill: "currentColor" }),
       ],
     }),
-    200,
-  ],
-  [
-    "multi-line: 3 × 1825, 720×260 (target < 2 ms)",
-    () => ({
+    runs: 200,
+    target: 2,
+  },
+  {
+    name: "multi-line: 3 × 1825, 720×260",
+    options: () => ({
       width: 720,
       height: 260,
       marks: multi.flatMap((d) => [
@@ -103,16 +138,100 @@ const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
         dot([d.at(-1)!], { x: "x", y: "y", r: 3, fill: "currentColor" }),
       ]),
     }),
-    200,
-  ],
-  [
-    "bars: 500 bars, 720×260 (recorded only until M4)",
-    at(() => [barY(bars, { x: "i", y: "v" })]),
-    200,
-  ],
+    runs: 200,
+    target: 2,
+  },
+  {
+    name: "bars: 500 bars, 720×260",
+    options: at(() => [barY(bars, { x: "i", y: "v" })]),
+    runs: 200,
+    target: 30,
+  },
+  {
+    name: "adversarial: 100k, NaN every 2nd (no run of two)",
+    options: at(() => [lineY(everySecond)]),
+    runs: 20,
+    target: 30,
+    empty: true,
+  },
+  {
+    name: "adversarial: 100k, NaN every 3rd (runs of two)",
+    options: at(() => [lineY(everyThird)]),
+    runs: 20,
+    target: 30,
+    thins: everyThird,
+  },
+  {
+    name: "adversarial: 100k, line with descending x",
+    options: at(() => [line(descending, { x: "x", y: "y" })]),
+    runs: 20,
+    target: 30,
+    thins: large,
+  },
+  {
+    name: "adversarial: 100k, constant",
+    options: at(() => [lineY(constant)]),
+    runs: 20,
+    target: 30,
+    thins: constant,
+  },
+  {
+    name: "adversarial: 100k, scaled to 1e15",
+    options: at(() => [lineY(huge)]),
+    runs: 20,
+    target: 30,
+    thins: huge,
+  },
+  {
+    name: "adversarial: 100k, 1e308 × (0.5 + 0.4 sin)",
+    options: at(() => [lineY(extreme)]),
+    runs: 20,
+    target: 30,
+    thins: extreme,
+  },
 ];
-for (const [name, options, runs] of workloads) {
-  const ms = median(() => plot(options()), runs, Math.ceil(runs / 10));
-  const bytes = plot(options()).length;
-  console.log(`${name}: ${ms.toFixed(3)} ms median, ${bytes} B output`);
+
+/** Maximal stretches of undefined values. */
+function gaps(values: readonly number[]): number {
+  let g = 0;
+  for (let i = 0; i < values.length; i++)
+    if (!Number.isFinite(values[i]!) && (i === 0 || Number.isFinite(values[i - 1]!))) g++;
+  return g;
 }
+
+/** Problems with a workload's output, or none. */
+function outputProblems(w: Workload): string[] {
+  const options = w.options();
+  const svg = plot(options);
+  const paths = [...svg.matchAll(/class="chart-line" d="([^"]*)"/g)].map((m) => m[1]!);
+  if (w.empty) return svg === "" ? [] : ['expected "" (nothing drawable)'];
+  const problems: string[] = [];
+  if (!/<path [^>]*d="[^"]+"|<rect /.test(svg)) problems.push("nothing drawn");
+  if (w.thins) {
+    const bound = 4 * (Math.ceil(options.width) + 1 + gaps(w.thins));
+    for (const d of paths) {
+      const vertices = (d.match(/[ML]/g) ?? []).length;
+      if (vertices > bound) problems.push(`${vertices} vertices > ${bound}`);
+    }
+    if (paths.length === 0) problems.push("no line path");
+  }
+  return problems;
+}
+
+const check = process.argv.includes("--check");
+let failed = false;
+for (const w of workloads) {
+  const once = () => median(() => plot(w.options()), w.runs, Math.ceil(w.runs / 10));
+  let ms = once();
+  for (let attempt = 1; check && w.target !== undefined && ms >= w.target && attempt < 3; attempt++)
+    ms = once();
+  const bytes = plot(w.options()).length;
+  const target = w.target === undefined ? "" : ` (target < ${w.target} ms)`;
+  console.log(`${w.name}: ${ms.toFixed(3)} ms median${target}, ${bytes} B output`);
+  if (!check) continue;
+  const problems = outputProblems(w);
+  if (w.target !== undefined && ms >= w.target) problems.push("missed its target 3 times");
+  for (const p of problems) console.error(`  FAIL ${w.name}: ${p}`);
+  if (problems.length > 0) failed = true;
+}
+if (failed) process.exit(1);
