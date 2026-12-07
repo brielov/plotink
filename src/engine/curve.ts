@@ -9,22 +9,102 @@ import { defined } from "./scale.ts";
 
 export type Curve = "linear" | "monotone-x" | "step-after";
 
-/** d3-path, writing coordinates through `num` (two decimals, as `digits(2)`; `num` also guards non-finite values). */
+/*
+ * Path data is written as ASCII bytes into one scratch buffer and decoded once per path:
+ * a string per coordinate and a rope node per `+=` made multiLineChart allocate ~11× its
+ * output and spend more CPU in GC than in rendering (perf log, full pass audit). One path
+ * is written at a time, synchronously, with no caller code running meanwhile, so the
+ * buffer is never shared (architecture §Concurrency model).
+ */
+const decoder = new TextDecoder();
+const SMALL = 1 << 16;
+let buf = new Uint8Array(SMALL);
+let pos = 0;
+
+/** Room for `k` more bytes: once per command, so the writes below need no checks. */
+function room(k: number): void {
+  if (pos + k <= buf.length) return;
+  const grown = new Uint8Array(Math.max(buf.length * 2, pos + k));
+  grown.set(buf.subarray(0, pos));
+  buf = grown;
+}
+
+/** Ends a path: its text, and the buffer back to its small size after a huge path. */
+function end(): string {
+  const d = decoder.decode(buf.subarray(0, pos));
+  if (buf.length > 1 << 20) buf = new Uint8Array(SMALL);
+  return d;
+}
+
+/**
+ * Writes a command byte (0 for a bare comma) and `num(v)`: integer hundredths below 2^31
+ * as digits, the rest (never a real coordinate; non-finite throws) through `num`.
+ */
+function put(command: number, v: number): void {
+  room(26);
+  buf[pos++] = command || 44;
+  let m = Math.round(v * 100);
+  if (!(m < 2147483647 && m > -2147483647)) {
+    const text = num(v);
+    for (let i = 0; i < text.length; i++) buf[pos++] = text.charCodeAt(i);
+    return;
+  }
+  m |= 0; // −0 becomes 0, written "0" as String(−0) is
+  if (m < 0) {
+    buf[pos++] = 45;
+    m = -m;
+  }
+  let whole = (m / 100) | 0;
+  const f = m - whole * 100;
+  let d = 1;
+  for (let p = 10; p <= whole; p *= 10) d++;
+  let q = (pos += d);
+  do {
+    const next = (whole / 10) | 0;
+    buf[--q] = 48 + whole - next * 10;
+    whole = next;
+  } while (whole > 0);
+  if (f === 0) return;
+  const tenths = (f / 10) | 0;
+  buf[pos++] = 46;
+  buf[pos++] = 48 + tenths;
+  if (f !== tenths * 10) buf[pos++] = 48 + f - tenths * 10;
+}
+
+/** A command and a point, "M1,2"; Z is a command with no point. */
+function point(command: number, x: number, y: number): void {
+  put(command, x);
+  put(0, y);
+}
+
+function close(): void {
+  room(1);
+  buf[pos++] = 90;
+}
+
+/** d3-path, writing coordinates as `num` does (two decimals, as `digits(2)`; non-finite throws). */
 class Path {
-  d = "";
   private open = false;
+  constructor() {
+    pos = 0;
+  }
+  get d(): string {
+    return end();
+  }
   moveTo(x: number, y: number): void {
-    this.d += `M${num(x)},${num(y)}`;
+    point(77, x, y); // M
     this.open = true;
   }
   lineTo(x: number, y: number): void {
-    this.d += `L${num(x)},${num(y)}`;
+    point(76, x, y); // L
   }
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): void {
-    this.d += `C${num(x1)},${num(y1)},${num(x2)},${num(y2)},${num(x)},${num(y)}`;
+    point(67, x1, y1); // C
+    point(0, x2, y2);
+    point(0, x, y);
   }
   closePath(): void {
-    if (this.open) this.d += "Z";
+    if (this.open) close();
   }
 }
 
@@ -204,21 +284,21 @@ export function linePath(curve: Curve, px: Float64Array, py: Float64Array): stri
  * run is `Mx,yZ`, as curveLinear writes it.
  */
 function linearPath(px: Float64Array, py: Float64Array): string {
-  let d = "";
+  pos = 0;
   let run = 0;
   for (let i = 0; i < px.length; i++) {
     const x = px[i]!;
     const y = py[i]!;
     if (defined(x) && defined(y)) {
-      d += `${run === 0 ? "M" : "L"}${num(x)},${num(y)}`;
+      point(run === 0 ? 77 : 76, x, y); // M, L
       run++;
     } else {
-      if (run === 1) d += "Z";
+      if (run === 1) close();
       run = 0;
     }
   }
-  if (run === 1) d += "Z";
-  return d;
+  if (run === 1) close();
+  return end();
 }
 
 /**

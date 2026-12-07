@@ -37,3 +37,47 @@ test("num writes what String(Math.round(v × 100) / 100) writes, on every magnit
   expect(() => num(Number.NaN)).toThrow("internal error");
   expect(() => num(Infinity)).toThrow("internal error");
 });
+
+test("path data writes every coordinate as the reference does (the byte writer)", async () => {
+  const { linePath, areaPath } = await import("../src/engine/curve.ts");
+  const edge = [
+    0,
+    -0,
+    0.004,
+    -0.005,
+    1.005,
+    2.675,
+    -2.675,
+    99.995,
+    21474836.47,
+    21474836.48,
+    -21474836.475,
+    1e13 + 0.07,
+    9.0072e13,
+    5e-7,
+  ];
+  let s = 23;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // Coordinates under the 1e9 limit (defined), at every magnitude, both signs.
+  const values = [
+    ...edge,
+    ...Array.from({ length: 20_000 }, () => (r() - 0.5) * 2 * 10 ** (r() * 12 - 3)),
+  ].filter((v) => Math.abs(v) < 1e9);
+  const px = Float64Array.from(values, (_, i) => i);
+  const py = Float64Array.from(values);
+  const want = values
+    .map((v, i) => `${i === 0 ? "M" : "L"}${reference(i)},${reference(v)}`)
+    .join("");
+  expect(linePath("linear", px, py)).toBe(want);
+  // The emitter path (moveTo/lineTo, closePath) on a two-point area of every value.
+  for (const v of values.slice(0, 2000)) {
+    const a = areaPath(
+      "linear",
+      Float64Array.of(0, 1),
+      Float64Array.of(v, v),
+      Float64Array.of(0, 0),
+    );
+    expect(a).toBe(`M0,${reference(v)}L1,${reference(v)}L1,0L0,0Z`);
+  }
+  expect(() => linePath("linear", Float64Array.of(0, 1), Float64Array.of(1, 2e9))).not.toThrow();
+});
