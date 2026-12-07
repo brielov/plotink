@@ -7,6 +7,8 @@ export { dot } from "./marks/dot.ts";
 export { ruleX, ruleY } from "./marks/rule.ts";
 export { sans, mono } from "./engine/metrics.ts";
 export { responsive, standalone, stylesheet } from "./figure.ts";
+export { lineChart, multiLineChart } from "./presets/line-chart.ts";
+export { sparkline, bars } from "./presets/spark.ts";
 
 export type { PlotOptions, ScaleOptions, Formatters } from "./plot/resolve.ts";
 export type { Mark, StrokeStyle, FillStyle } from "./marks/mark.ts";
@@ -19,3 +21,6 @@ export type { Channel } from "./marks/channel.ts";
 export type { LineOptions, LineStyle } from "./marks/line.ts";
 export type { FontMetrics } from "./engine/metrics.ts";
 export type { Size } from "./figure.ts";
+export type { PresetOptions } from "./presets/options.ts";
+export type { LineChartOptions, MultiLineChartOptions, SeriesInput } from "./presets/line-chart.ts";
+export type { SparklineOptions, BarsOptions } from "./presets/spark.ts";

@@ -1,0 +1,469 @@
+/**
+ * Presets (M5 CP3): each equals its architecture §Chart kinds `plot()` call byte for byte
+ * over generated data; the latest-point dot reads the last present row at its real index;
+ * `multiLineChart` draws exactly the series the README predicate keeps; option errors name
+ * the preset; V3 and the def checks hold with hostile strings in every string option.
+ */
+import { describe, expect, test } from "bun:test";
+
+import {
+  areaY,
+  barY,
+  bars,
+  dot,
+  line,
+  lineChart,
+  lineY,
+  multiLineChart,
+  plot,
+  ruleY,
+  sparkline,
+} from "../src/index.ts";
+import type { SeriesInput } from "../src/index.ts";
+import { checkDefs } from "./oracles/defs.ts";
+import { budget, rng } from "./oracles/random.ts";
+import { assertWellFormed } from "./oracles/xml.ts";
+
+type Row = { t: Date | number | null; v: number | null | undefined };
+
+/** Rows of Dates or numbers with nulls, sometimes trailing nulls, all-null or one point. */
+function rows(r: () => number): Row[] {
+  const n = Math.floor(r() * 30);
+  const dates = r() < 0.5;
+  const allNull = r() < 0.08;
+  const out: Row[] = [];
+  for (let i = 0; i < n; i++) {
+    const bad = r();
+    const t =
+      bad < 0.05
+        ? null
+        : bad < 0.1
+          ? dates
+            ? new Date(Number.NaN)
+            : Number.NaN
+          : dates
+            ? new Date(Date.UTC(2024, 0, 1 + i))
+            : i * 3;
+    const v = allNull || r() < 0.15 ? (r() < 0.5 ? null : undefined) : (r() - 0.3) * 100;
+    out.push({ t, v });
+  }
+  if (r() < 0.3) for (let i = 0; i < 3; i++) out.push({ t: out.length, v: null });
+  return out;
+}
+
+/** The spec's present row, written out independently of the preset. */
+function present(x: unknown, y: unknown, log: boolean): boolean {
+  if (y == null || x == null) return false;
+  const yn = Number(y);
+  return Number.isFinite(yn) && (!log || yn > 0) && Number.isFinite(Number(x));
+}
+
+describe("preset ≡ call", () => {
+  test("lineChart, with field and function channels, linear and log", () => {
+    const r = rng(0x5c1);
+    for (let c = 0; c < budget(300, 5000); c++) {
+      const data = rows(r);
+      const log = r() < 0.4;
+      const color = r() < 0.5 ? "red" : undefined;
+      const label = r() < 0.7 ? "Price" : undefined;
+      // A y that depends on the index: the dot must read it at the row's real index.
+      const fy = (d: Row, i: number) => (d.v == null ? d.v : d.v + i);
+      const byFn = r() < 0.5;
+      const y = byFn ? fy : ("v" as const);
+      const yAt = (k: number) => (byFn ? fy(data[k]!, k) : data[k]!.v);
+      let k = data.length - 1;
+      while (k >= 0 && !present(data[k]!.t, yAt(k), log)) k--;
+      const fill = color === undefined ? {} : { fill: color };
+      const want = plot({
+        width: 720,
+        height: 260,
+        ...(label === undefined ? {} : { label }),
+        y: { type: log ? "log" : "linear", inset: 8 },
+        marks: [
+          areaY(data, {
+            x: "t",
+            y,
+            baseline: "frame",
+            fade: true,
+            fillOpacity: 0.2,
+            curve: "monotone-x",
+            ...fill,
+          }),
+          line(data, {
+            x: "t",
+            y,
+            curve: "monotone-x",
+            ...(color === undefined ? {} : { stroke: color }),
+            strokeWidth: 1.75,
+          }),
+          ...(k < 0
+            ? []
+            : [dot([{ x: data[k]!.t, y: yAt(k) }], { x: "x", y: "y", glow: true, ...fill })]),
+        ],
+      });
+      const got = lineChart(data, { width: 720, height: 260, label, x: "t", y, color, log });
+      expect(got).toBe(want);
+    }
+  });
+
+  test("multiLineChart, with a suffix and the default description", () => {
+    const r = rng(0x5c2);
+    for (let c = 0; c < budget(200, 3000); c++) {
+      const series: SeriesInput[] = [];
+      for (let s = 0, n = Math.floor(r() * 4); s < n; s++) {
+        const data = rows(r).map((d) => ({ x: d.t ?? 0, y: d.v }));
+        series.push({
+          data,
+          ...(r() < 0.7 ? { color: ["red", "blue", "green"][s % 3]! } : {}),
+          ...(r() < 0.5 ? { label: `S${s}` } : {}),
+        });
+      }
+      const suffix = r() < 0.5 ? "%" : undefined;
+      // The README predicate: a series is drawn when its plain line is drawable.
+      const drawn = series
+        .map((s, n) => ({ s, n }))
+        .filter(({ s }) => line(s.data, { x: "x", y: "y" }).drawable);
+      const lastOf = (s: SeriesInput) => {
+        let k = s.data.length - 1;
+        while (k >= 0 && !present(s.data[k]!.x, s.data[k]!.y, false)) k--;
+        return s.data[k]!;
+      };
+      const want = plot({
+        width: 720,
+        height: 260,
+        label: "Rates",
+        ...(suffix === undefined ? {} : { y: { tickFormat: (_v, _i, s) => s + suffix } }),
+        marks: drawn.flatMap(({ s }) => [
+          line(s.data, {
+            x: "x",
+            y: "y",
+            curve: "monotone-x",
+            ...(s.color === undefined ? {} : { stroke: s.color }),
+          }),
+          dot([lastOf(s)], {
+            x: "x",
+            y: "y",
+            r: 3,
+            ...(s.color === undefined ? {} : { fill: s.color }),
+          }),
+        ]),
+        description: (f) =>
+          `Rates. ${drawn.map(({ s, n }) => `${s.label ?? `Series ${n + 1}`} ${f.y(lastOf(s).y!)}`).join("; ")}.`,
+      });
+      expect(multiLineChart(series, { width: 720, height: 260, label: "Rates", suffix })).toBe(
+        want,
+      );
+    }
+  });
+
+  test("sparkline and bars, default and given sizes", () => {
+    const r = rng(0x5c3);
+    for (let c = 0; c < budget(300, 5000); c++) {
+      const values = rows(r).map((d) => d.v);
+      const color = r() < 0.5 ? "red" : undefined;
+      const size = r() < 0.5 ? {} : { width: 200, height: 40 };
+      const { width = 120, height = 32 } = size as { width?: number; height?: number };
+      const label = r() < 0.5 ? "Spark" : undefined;
+      const common = {
+        width,
+        height,
+        stretch: true,
+        ...(label === undefined ? {} : { label }),
+      };
+      const spark = plot({
+        ...common,
+        y: { inset: 2 },
+        marks: [
+          areaY(values, {
+            baseline: "frame",
+            fade: true,
+            curve: "monotone-x",
+            ...(color === undefined ? {} : { fill: color }),
+          }),
+          lineY(values, {
+            curve: "monotone-x",
+            strokeWidth: 1.5,
+            ...(color === undefined ? {} : { stroke: color }),
+          }),
+        ],
+      });
+      expect(sparkline(values, { ...size, label, color })).toBe(spark);
+      const n = values.length;
+      const finite = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      const min = Math.min(...finite);
+      const fill = color === undefined ? {} : { fill: color };
+      const want = plot({
+        ...common,
+        x: { paddingInner: 0.2 },
+        marks: [
+          barY(
+            values.slice(0, -1).map((v, i) => ({ i, v })),
+            { x: "i", y: "v", opacity: 0.35, ...fill },
+          ),
+          barY([{ i: n - 1, v: values.at(-1) }], { x: "i", y: "v", ...fill }),
+          ...(min < 0 ? [ruleY([0], { className: "chart-zero" })] : []),
+        ],
+      });
+      expect(bars(values, { ...size, label, color })).toBe(want);
+    }
+  });
+});
+
+describe("the latest-point dot and drawn series", () => {
+  const circles = (svg: string) => [...svg.matchAll(/<circle [^>]*>/g)].map((m) => m[0]);
+
+  test("lineChart skips trailing nulls, and on log, values ≤ 0", () => {
+    const data = [
+      { t: 0, v: 5 },
+      { t: 1, v: 8 },
+      { t: 2, v: -1 },
+      { t: 3, v: null },
+    ];
+    const lin = lineChart(data, { width: 400, height: 200, x: "t", y: "v" });
+    const log = lineChart(data, { width: 400, height: 200, x: "t", y: "v", log: true });
+    // The dot centre is the last circle; compare with a dot placed by hand.
+    const cx = (svg: string) =>
+      circles(svg)
+        .at(-1)!
+        .match(/cx="([^"]+)"/)![1];
+    const byHand = (o: { type: "linear" | "log" }, x: number, y: number) =>
+      plot({
+        width: 400,
+        height: 200,
+        y: { ...o, inset: 8 },
+        marks: [
+          areaY(data, {
+            x: "t",
+            y: "v",
+            baseline: "frame",
+            fade: true,
+            fillOpacity: 0.2,
+            curve: "monotone-x",
+          }),
+          line(data, { x: "t", y: "v", curve: "monotone-x", strokeWidth: 1.75 }),
+          dot([{ x, y }], { x: "x", y: "y", glow: true }),
+        ],
+      });
+    expect(lin).toBe(byHand({ type: "linear" }, 2, -1));
+    expect(log).toBe(byHand({ type: "log" }, 1, 8));
+    expect(cx(lin)).not.toBe(cx(log));
+  });
+
+  test("no present row → no dot", () => {
+    const svg = lineChart(
+      [
+        { t: 0, v: null },
+        { t: 1, v: null },
+      ],
+      { width: 400, height: 200, x: "t", y: "v" },
+    );
+    expect(svg).toBe("");
+    const one = lineChart(
+      [
+        { t: 0, v: 1 },
+        { t: null, v: 2 },
+      ],
+      { width: 400, height: 200, x: "t", y: "v" },
+    );
+    // One present row: no line or area, but its glow dot (halo, dot, core) still draws.
+    expect(circles(one).length).toBe(3);
+    expect(one).not.toContain("chart-line");
+  });
+
+  test("multiLineChart draws series in order, skipping undrawable ones", () => {
+    const series: SeriesInput[] = [
+      {
+        color: "red",
+        data: [
+          { x: 0, y: 1 },
+          { x: 1, y: 2 },
+        ],
+      },
+      {
+        color: "gray",
+        data: [
+          { x: 0, y: 1 },
+          { x: 1, y: null },
+          { x: 2, y: 3 },
+        ],
+      },
+      {
+        color: "blue",
+        data: [
+          { x: 0, y: 2 },
+          { x: 1, y: 4 },
+          { x: 2, y: null },
+        ],
+      },
+    ];
+    const svg = multiLineChart(series, { width: 400, height: 200, label: "M" });
+    expect(
+      [...svg.matchAll(/class="chart-line" d="[^"]*"[^>]* stroke="([^"]+)"/g)].map((m) => m[1]),
+    ).toEqual(["red", "blue"]);
+    expect(svg).toContain("<desc>M. Series 1 2.000; Series 3 4.000.</desc>");
+    expect(multiLineChart([series[1]!], { width: 400, height: 200, label: "M" })).toBe("");
+    expect(multiLineChart([], { width: 400, height: 200 })).toBe("");
+    expect(
+      multiLineChart(series, { width: 400, height: 200, label: "M", description: false }),
+    ).not.toContain("<desc>");
+  });
+});
+
+test("bars: a zero rule only when the minimum finite value is below 0", () => {
+  const zero = (v: (number | null)[]) => bars(v).includes("chart-zero");
+  expect(zero([0, 2, 3])).toBe(false);
+  expect(zero([null, 2, -0.5])).toBe(true);
+  expect(zero([null, 2, 3])).toBe(false);
+});
+
+describe("errors name the preset", () => {
+  const ok = { width: 400, height: 200, x: "t", y: "v" } as const;
+  const data = [{ t: 0, v: 1 }];
+  const cases: [string, () => unknown, RegExp][] = [
+    [
+      "options",
+      () => lineChart(data, null as never),
+      /^charts-svg: lineChart options must be an object$/,
+    ],
+    [
+      "width",
+      () => lineChart(data, { ...ok, width: "1" as never }),
+      /lineChart width must be a number/,
+    ],
+    [
+      "height",
+      () => lineChart(data, { ...ok, height: undefined as never }),
+      /lineChart height must be a number/,
+    ],
+    [
+      "x",
+      () => lineChart(data, { ...ok, x: 1 as never }),
+      /lineChart x must be a field name or a function/,
+    ],
+    ["y", () => lineChart(data, { ...ok, y: undefined as never }), /lineChart y must be/],
+    [
+      "color",
+      () => lineChart(data, { ...ok, color: 1 as never }),
+      /lineChart color must be a string/,
+    ],
+    [
+      "log",
+      () => lineChart(data, { ...ok, log: "yes" as never }),
+      /lineChart log must be a boolean/,
+    ],
+    [
+      "label",
+      () => lineChart(data, { ...ok, label: 1 as never }),
+      /lineChart label must be a string/,
+    ],
+    [
+      "description",
+      () => lineChart(data, { ...ok, description: true as never }),
+      /lineChart description must be a string, false or a function/,
+    ],
+    [
+      "locale",
+      () => lineChart(data, { ...ok, locale: 1 as never }),
+      /lineChart locale must be a string/,
+    ],
+    [
+      "font",
+      () => lineChart(data, { ...ok, font: "x" as never }),
+      /lineChart font must be an object/,
+    ],
+    ["className", () => lineChart(data, { ...ok, className: 1 as never }), /lineChart className/],
+    ["id", () => lineChart(data, { ...ok, id: 1 as never }), /lineChart id must be a string/],
+    ["data", () => lineChart(1 as never, ok), /lineChart data/],
+    [
+      "multi series",
+      () => multiLineChart({} as never, { width: 1, height: 1 }),
+      /multiLineChart series must be an array/,
+    ],
+    [
+      "multi entry",
+      () => multiLineChart([null as never], { width: 1, height: 1 }),
+      /multiLineChart series\[0\] options must be an object/,
+    ],
+    [
+      "multi data",
+      () => multiLineChart([{ data: {} as never }], { width: 1, height: 1 }),
+      /multiLineChart series\[0\] data must be an array/,
+    ],
+    [
+      "multi color",
+      () => multiLineChart([{ data: [], color: 1 as never }], { width: 1, height: 1 }),
+      /multiLineChart series\[0\] color/,
+    ],
+    [
+      "multi label",
+      () => multiLineChart([{ data: [], label: 1 as never }], { width: 1, height: 1 }),
+      /multiLineChart series\[0\] label/,
+    ],
+    [
+      "multi suffix",
+      () => multiLineChart([], { width: 1, height: 1, suffix: 1 as never }),
+      /multiLineChart suffix must be a string/,
+    ],
+    [
+      "multi options",
+      () => multiLineChart([], undefined as never),
+      /multiLineChart options must be an object/,
+    ],
+    [
+      "sparkline options",
+      () => sparkline([1], null as never),
+      /sparkline options must be an object/,
+    ],
+    [
+      "sparkline width",
+      () => sparkline([1], { width: "2" as never }),
+      /sparkline width must be a number/,
+    ],
+    [
+      "sparkline color",
+      () => sparkline([1], { color: 1 as never }),
+      /sparkline color must be a string/,
+    ],
+    ["sparkline values", () => sparkline(1 as never), /sparkline values/],
+    ["bars height", () => bars([1], { height: "2" as never }), /bars height must be a number/],
+    ["bars description", () => bars([1], { description: 1 as never }), /bars description/],
+    ["bars values", () => bars(null as never), /bars values/],
+  ];
+  for (const [field, call, message] of cases)
+    test(field, () => {
+      expect(call).toThrow(TypeError);
+      expect(call).toThrow(message);
+    });
+});
+
+test("V3 and def checks with hostile strings in every string option", () => {
+  const ch = String.fromCharCode;
+  for (const h of ['<&">', "]]>", ch(1), ch(0xd800), ch(0xffff), "😀"]) {
+    const data = [1, 3, 2, 5].map((v, t) => ({ t, v }));
+    const outs = [
+      lineChart(data, {
+        width: 400,
+        height: 200,
+        x: "t",
+        y: "v",
+        label: h,
+        className: h,
+        color: h,
+      }),
+      lineChart(data, { width: 400, height: 200, x: "t", y: "v", label: h, description: h }),
+      multiLineChart([{ data: data.map(({ t, v }) => ({ x: t, y: v })), color: h, label: h }], {
+        width: 400,
+        height: 200,
+        label: h,
+        suffix: h,
+        className: h,
+      }),
+      sparkline([1, 3, 2], { label: h, color: h, className: h, description: h }),
+      bars([1, -3, 2], { label: h, color: h, className: h }),
+    ];
+    for (const svg of outs) {
+      assertWellFormed(svg);
+      checkDefs(svg);
+    }
+  }
+});

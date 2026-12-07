@@ -5,7 +5,7 @@
  * any growth, and the perf log records why.
  */
 // Ratcheted per D-M4-5: see the perf log, "M4 size decision".
-const CEILING = 16_576;
+const CEILING = 17_728;
 
 const result = await Bun.build({
   entrypoints: [`${import.meta.dir}/../src/index.ts`],

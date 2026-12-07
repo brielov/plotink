@@ -3,10 +3,10 @@
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
 d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-> Status: early development (milestone 4 of 6). `plot` with `line`, `lineY`, `areaY`,
+> Status: early development (milestone 5 of 6). `plot` with `line`, `lineY`, `areaY`,
 > `barY`, `dot`, `ruleX` and `ruleY`; linear, UTC time, log and band scales; large series
-> thinned to the chart's width. The API below
-> is what works today.
+> thinned to the chart's width; presets (`lineChart`, `multiLineChart`, `sparkline`,
+> `bars`); `responsive`, `stylesheet` and `standalone`. The API below is what works today.
 
 Not published to npm. Once tagged, install from GitHub pinned to a tag:
 
@@ -38,7 +38,7 @@ const svg = plot({
 
 - `plot()` returns markup meant to be **inlined in HTML**: it has a `viewBox` but no
   `xmlns`, `width` or `height`. A standalone `.svg` file or `image/svg+xml` response needs
-  `standalone()`, which arrives in a later milestone.
+  `standalone()` (below).
 - When nothing can be drawn (no data, a single point, all values missing), `plot()`
   returns `""`, so you can skip the figure. Bad options throw errors starting
   `charts-svg: `. Bad values in your data (null, NaN, wrong types) are gaps and never
@@ -216,6 +216,62 @@ than a unit apart but separated by gaps are all kept. A column is one unit of `w
 `stretch`, set `width` near the displayed width, or a chart shown much wider shows less
 detail. Points outside an explicit x domain are thinned in their own columns, not clamped,
 so they still add to the path.
+
+## Presets
+
+Each preset is one `plot()` call (shown in `docs/architecture.md`, §Chart kinds) and
+returns one SVG, or `""` when nothing can be drawn.
+
+```ts
+import { bars, lineChart, multiLineChart, sparkline } from "charts-svg";
+
+lineChart(history, { width: 720, height: 260, label: "Sell price", x: "date", y: "sell" });
+multiLineChart(
+  [
+    { data: usd, color: "var(--usd)", label: "USD" },
+    { data: eur, color: "var(--eur)", label: "EUR" },
+  ],
+  { width: 720, height: 260, label: "Rates", suffix: "%" },
+);
+sparkline([4, 6, 5, 8, null, 9], { label: "Last week" }); // 120 × 32, stretches to its box
+bars([3, -1, 4, 2], { color: "var(--accent)" });
+```
+
+- Shared options: `width`, `height` (required, except `sparkline`/`bars`: 120 × 32),
+  `label`, `description`, `locale`, `className`, `id`, and `font` (not on `sparkline`/`bars`).
+  `color` is the fill and stroke (default `currentColor`); `lineChart` takes `log: true`.
+- `lineChart` draws an area to the bottom, a smooth line and a glowing dot on the **last
+  present point**: the last row whose y is a finite number (> 0 on `log`) and whose x is a
+  valid Date or finite number, read through your `x`/`y` at that row's index.
+- `multiLineChart` takes `{ data: { x, y }[], color?, label? }` series and draws one line
+  and dot per series, in order. A series is drawn exactly when
+  `line(s.data, { x: "x", y: "y" }).drawable` is true (two consecutive present points);
+  build your legend with the same test so it matches. Its default description lists the
+  drawn series' labels (or `Series n`, by input position) with their last values.
+- `bars` emphasizes the last bar and adds a zero line when a value is negative.
+
+## Figure: responsive, stylesheet, standalone
+
+```ts
+import { lineChart, responsive, standalone, stylesheet } from "charts-svg";
+
+const html = responsive((size) => lineChart(history, { ...opts, ...size }));
+// <style>${stylesheet}</style> once per page; then inline `html`.
+const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
+```
+
+- `responsive(render, sizes?)` renders at each size (default 360×240, 560×280, 800×320)
+  and shows exactly one, the widest whose width is at most 1.25 × the container's width, so
+  text is never drawn below 0.8 or above 1.25 of its size. Adjacent widths may differ by at
+  most 1.5625×. Without container-query support every size shows. Custom sizes carry their
+  own small `<style>`; the defaults need `stylesheet`.
+- `stylesheet` sizes charts to their container and sets colour tokens for light and dark
+  (`prefers-color-scheme`): `--chart-text`, `--chart-grid`, `--chart-zero`,
+  `--chart-surface` (the page background, used by glow dots), and `--chart-font`. Set any
+  of them on an ancestor to override. Charts take the container's text colour unless you set
+  `--chart-color`.
+- `standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
+  `viewBox`, and the CSS, for a `.svg` file, an `<img>` or an `image/svg+xml` response.
 
 ## Development
 

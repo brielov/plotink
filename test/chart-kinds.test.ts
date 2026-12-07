@@ -38,7 +38,8 @@ describe("§Chart kinds", () => {
               fill: "red",
             }),
             line(data, { x: "t", y: "v", curve: "monotone-x", stroke: "red", strokeWidth: 1.75 }),
-            dot([last], { x: "t", y: "v", glow: true, fill: "red" }),
+            // The last present row, read at its index (M5 amendment of §Chart kinds).
+            dot([{ x: last.t, y: last.v }], { x: "x", y: "y", glow: true, fill: "red" }),
           ],
         }),
       );
