@@ -5,7 +5,7 @@
 
 import type { Scale } from "./scale.ts";
 
-export interface BandOptions {
+interface BandOptions {
   paddingInner: number;
   paddingOuter: number;
   align: number;
@@ -13,7 +13,7 @@ export interface BandOptions {
   round: boolean | undefined;
 }
 
-export interface Band extends Scale {
+interface Band extends Scale {
   readonly step: number;
   /** Band start of each domain index. */
   readonly starts: Float64Array;

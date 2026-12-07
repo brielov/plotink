@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { areaY, barY, line, plot } from "../src/index.ts";
-import type { Mark } from "../src/index.ts";
+import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { checkDefs } from "./oracles/defs.ts";
 import { budget, rng } from "./oracles/random.ts";
@@ -127,7 +127,7 @@ describe("barY", () => {
     ).toBe("");
   });
 
-  test("band labels: numbers through Intl in the locale, times as their first label line", () => {
+  test("band labels: numbers through Intl in the locale, times as their time labels joined on one line", () => {
     const labels = (rows: Row[], locale?: string) =>
       resolve({ ...size, locale, marks: [barY(rows, { x: "k", y: "v" })] })!.x.labels.map(
         (l) => l[0],
@@ -145,6 +145,48 @@ describe("barY", () => {
     expect(labels(days)).toEqual(["1 Jan", "2", "3"]);
     const months = [0, 1, 12].map((i) => ({ k: new Date(Date.UTC(2024, i, 1)), v: 1 }));
     expect(labels(months)).toEqual(["Jan 2024", "Feb", "Jan 2025"]);
+  });
+
+  test("band thinning follows the explicit-array rule from every ceil(n / hint)-th band", () => {
+    const long = Array.from({ length: 37 }, (_, i) => ({
+      k: `a long category ${String(i).padStart(3, "0")}`,
+      v: i,
+    }));
+    // hint 600 − margins over 80 gives k0 = 6: [0, 6, …, 36]; every 2nd of those fits.
+    expect(
+      resolve({ width: 600, height: 200, marks: [barY(long, { x: "k", y: "v" })] })!.x.ticks,
+    ).toEqual([0, 12, 24, 36]);
+  });
+
+  test("the §Chart kinds bars call: two marks on disjoint index keys, inner padding 0.2", () => {
+    const prev = [3, 5, 2];
+    const cur = [4, 6, 1];
+    const o: PlotOptions = {
+      ...size,
+      x: { paddingInner: 0.2 },
+      marks: [
+        barY(
+          prev.map((v, i) => ({ k: i, v })),
+          { x: "k", y: "v", opacity: 0.35 },
+        ),
+        barY(
+          cur.map((v, i) => ({ k: i + 3, v })),
+          { x: "k", y: "v" },
+        ),
+      ],
+    };
+    const svg = plot(o);
+    const r = resolve(o)!;
+    const groups = [...svg.matchAll(/<g class="chart-bar"([^>]*)>(.*?)<\/g>/g)];
+    expect(groups.length).toBe(2);
+    expect(groups[0]![1]).toContain('opacity="0.35"');
+    const starts = new Float64Array(6);
+    r.x.scale.project(
+      Float64Array.from({ length: 6 }, (_, i) => i),
+      starts,
+    );
+    const xs = groups.flatMap((g) => rects(g[2]!).map((b) => b.x));
+    expect(xs).toEqual([...starts].map((x) => Math.round(x * 100) / 100));
   });
 
   test("dense bands thin their labels from k = ceil(n / hint); every bar still draws", () => {
@@ -302,6 +344,26 @@ describe("D19 and errors", () => {
       marks: [barY(rows, { x: "k", y: "v" }), line([{ x: null, v: 1 }], { x: "x", y: "v" })],
     });
     expect(svg).toContain("chart-bar");
+  });
+
+  test("an explicit band domain names keys of the channels' kind, never mixed", () => {
+    const nums = [
+      { k: 1, v: 1 },
+      { k: 2, v: 2 },
+    ];
+    const mixed = "charts-svg: band keys must not mix strings, numbers and Dates";
+    const at = (domain: unknown[], data: unknown[] = nums) =>
+      plot({
+        ...size,
+        marks: [barY(data as typeof nums, { x: "k", y: "v" })],
+        x: { domain: domain as never },
+      });
+    expect(() => at(["a", "b"])).toThrow(mixed);
+    expect(() => at([1, "a", 3])).toThrow(mixed);
+    expect(() => at([new Date(0), new Date(1)])).toThrow(mixed);
+    expect(() => at([1, 2], rows)).toThrow(mixed);
+    expect(() => at(["a", new Date(1)], rows)).toThrow(mixed);
+    expect(rects(at([2, 1])).length).toBe(2);
   });
 
   test("option errors", () => {

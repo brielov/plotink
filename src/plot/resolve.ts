@@ -283,12 +283,15 @@ function bandKeys(marks: readonly Mark[], o: ScaleOptions): BandKeys {
     }
   }
   if (o.domain) {
+    // An explicit domain names keys of one kind, the channels' kind.
+    for (const v of o.domain) {
+      const k = typeof v === "string" ? "string" : isDate(v) ? "time" : "number";
+      if (kind !== undefined && k !== kind)
+        fail("band keys must not mix strings, numbers and Dates");
+      kind = k;
+    }
     const keys = [...new Set(o.domain.map((v) => (isDate(v) ? v.getTime() : v)))];
-    const first = o.domain[0];
-    return {
-      keys,
-      kind: kind ?? (typeof first === "string" ? "string" : isDate(first) ? "time" : "number"),
-    };
+    return { keys, kind: kind ?? "string" };
   }
   const keys = [...all];
   if (kind === "string") keys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -350,7 +353,7 @@ function tickValues(
 ): number[] {
   if (band) {
     // Band ticks are domain indices: an explicit array names keys; otherwise every k-th
-    // band from the first, with k = ceil(n / count) (thinning as an explicit array).
+    // band from the first, with k = ceil(n / count). `fit` thins either as an explicit array.
     if (Array.isArray(o.ticks)) {
       const wanted = new Set(o.ticks.map((t) => (isDate(t) ? t.getTime() : t)));
       return band.keys.flatMap((k, i) => (wanted.has(k) ? [i] : []));
@@ -557,7 +560,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
-      if (Array.isArray(o.ticks)) {
+      // Band ticks thin as an explicit array too, from every ceil(n / hint)-th band (§Band axes).
+      if (Array.isArray(o.ticks) || bk) {
         const k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
         next = all.filter((_, i) => i % k === 0);
       } else {
