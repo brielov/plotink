@@ -79,7 +79,7 @@ extent, there is no `nice`, and the grid is on for y and off for x.
 - **Explicit `ticks` arrays** must be finite numbers or valid Dates (else `RangeError`);
   values outside the domain are dropped and the rest shown in order (Plot keeps them all).
 - **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
-  (`"Jan\n2024"` for a two-line label). Return `"\n"` to make two lines.
+  (`"Jan\n2024"` for a two-line label). Include a `"\n"` in the result to make two lines.
 
 ### `line(data, { x, y, ...style })`
 

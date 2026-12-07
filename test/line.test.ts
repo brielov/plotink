@@ -75,12 +75,24 @@ describe("line", () => {
       { x: "d", y: "v" },
     );
     const svg = plot({ ...base, marks: [empty, line(history, { x: "date", y: "sell" })] });
+    expect(
+      resolve({ ...base, marks: [empty, line(history, { x: "date", y: "sell" })] })!.x.scale.type,
+    ).toBe("utc");
     expect(svg).toContain("chart-line");
     expect(plot({ ...base, marks: [line([], { x: "d", y: "v" }), lineY([1, 2])] })).toContain(
       "chart-line",
     );
   });
 
+  test("numbers in a time channel go through TimeClip, as Plot's new Date(x)", () => {
+    const data = [
+      { d: day(0), v: 1 },
+      { d: 1e16, v: 2 },
+      { d: +day(2) + 0.7, v: 3 },
+    ];
+    const c = line(data, { x: "d", y: "v" }).channels.x as { values: Float64Array };
+    expect([...c.values]).toEqual([+day(0), Number.NaN, +day(2)]);
+  });
   test("invalid Dates and later strings in a time channel are missing", () => {
     const data = [
       { d: day(0), v: 1 },

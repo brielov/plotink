@@ -45,8 +45,10 @@ export function numberChannel<T>(
 
 /**
  * A position channel whose kind comes from its first non-nullish value, as Plot infers it:
- * a Date makes it `time`, a string or boolean `ordinal`, anything else `number`. In a time
- * channel a later string is missing (deviation: Plot parses ISO strings there, D-M2-3).
+ * a Date makes it `time`, a string or boolean `ordinal`, anything else `number`. One pass
+ * over the data; raw values are kept only for an ordinal channel. In a time channel a later
+ * string is missing (deviation: Plot parses ISO strings there, D-M2-3), and numbers go
+ * through TimeClip as Plot's `new Date(x)` does.
  */
 export function positionChannel<T>(
   data: readonly T[],
@@ -55,25 +57,42 @@ export function positionChannel<T>(
   scale: "x" | "y",
 ): ChannelData {
   const get = accessor(channel, name);
-  const raw = data.map((d, i) => get(d, i));
-  const first = raw.find((v) => v != null);
-  if (typeof first === "string" || typeof first === "boolean") {
-    const index = new Map<string, number>();
-    const keys: string[] = [];
-    const codes = new Uint32Array(raw.length);
-    raw.forEach((v, i) => {
-      const key = String(v);
-      let code = index.get(key);
-      if (code === undefined) index.set(key, (code = keys.push(key) - 1));
-      codes[i] = code;
-    });
-    return { scale, kind: "ordinal", keyKind: "string", codes, keys };
+  const values = new Float64Array(data.length);
+  let kind: "number" | "time" | undefined;
+  for (let i = 0; i < data.length; i++) {
+    const v = get(data[i]!, i);
+    if (kind === undefined && v != null) {
+      if (typeof v === "string" || typeof v === "boolean") return ordinal(data, get, i, v, scale);
+      kind = v instanceof Date ? "time" : "number";
+    }
+    if (kind === "time") {
+      const t = typeof v === "string" ? Number.NaN : toNumber(v);
+      values[i] = Math.abs(t) <= 8.64e15 ? Math.trunc(t) + 0 : Number.NaN;
+    } else values[i] = toNumber(v);
   }
-  const time = first instanceof Date;
-  const values = new Float64Array(raw.length);
-  for (let i = 0; i < raw.length; i++) {
-    const v = raw[i];
-    values[i] = time && typeof v === "string" ? Number.NaN : toNumber(v);
+  return { scale, kind: kind ?? "number", values };
+}
+
+/**
+ * An ordinal channel from index `start` on (everything before it was nullish), keys
+ * interned in first-seen order. Keys are strings for now; M3's band keys follow the
+ * architecture's `keyKind` (a later Date must not become a host-time-zone string).
+ */
+function ordinal<T>(
+  data: readonly T[],
+  get: (d: T, i: number) => unknown,
+  start: number,
+  first: unknown,
+  scale: "x" | "y",
+): ChannelData {
+  const index = new Map<string, number>();
+  const keys: string[] = [];
+  const codes = new Uint32Array(data.length);
+  for (let i = start; i < data.length; i++) {
+    const key = String(i === start ? first : get(data[i]!, i));
+    let code = index.get(key);
+    if (code === undefined) index.set(key, (code = keys.push(key) - 1));
+    codes[i] = code;
   }
-  return { scale, kind: time ? "time" : "number", values };
+  return { scale, kind: "ordinal", keyKind: "string", codes, keys };
 }
