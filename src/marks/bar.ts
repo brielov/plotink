@@ -9,7 +9,7 @@ import { fail } from "../errors.ts";
 import { num } from "../svg/write.ts";
 import { MISSING, numberChannel, ordinalChannel, rows } from "./channel.ts";
 import type { Channel } from "./channel.ts";
-import { checkFill, classAttr, fillAttrs, zeroLine } from "./mark.ts";
+import { checkFill, classAttr, fillAttrs, nonScaling, zeroLine } from "./mark.ts";
 import type { FillStyle, Mark, RenderContext } from "./mark.ts";
 
 export interface BarOptions<T> extends FillStyle {
@@ -52,7 +52,9 @@ export function barY<T>(data: Iterable<T>, options: BarOptions<T> = {}): Mark {
         if (!defined(bx) || !defined(by)) continue;
         bars += `<rect x="${num(bx)}" y="${num(Math.min(by, base))}" width="${w}" height="${num(Math.abs(by - base))}"/>`;
       }
-      return bars ? `${group}${bars}</g>` : "";
+      if (!bars) return "";
+      const vector = options.stroke === undefined ? "" : nonScaling(ctx);
+      return `${group.slice(0, -1)}${vector}>${bars}</g>`;
     },
   };
 }

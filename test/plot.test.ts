@@ -309,8 +309,6 @@ describe("option coverage", () => {
     ["a function description", { description: () => "x" }],
     ["a utc y scale", { y: { type: "utc" } }],
     ["a Date y domain", { y: { domain: [new Date(0), new Date(1)] } }],
-    ["stretch", { stretch: true }],
-    ["y.inset", { y: { inset: 4 } }],
   ];
   for (const [name, o] of unsupported) {
     test(`${name} throws "not supported yet"`, () => {

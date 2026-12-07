@@ -11,7 +11,15 @@ import { fail } from "../errors.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
 import type { Channel, NumberChannel } from "./channel.ts";
 import { fadeMask } from "./defs.ts";
-import { checkCurve, checkFill, classAttr, fillAttrs, hasRun, zeroLine } from "./mark.ts";
+import {
+  checkCurve,
+  checkFill,
+  classAttr,
+  fillAttrs,
+  hasRun,
+  nonScaling,
+  zeroLine,
+} from "./mark.ts";
 import type { ChannelData, FillStyle, Mark, RenderContext } from "./mark.ts";
 
 export interface AreaOptions<T> extends FillStyle {
@@ -71,7 +79,8 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
       else pb.fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
       if (!hasRun([px, pt, pb], 2, defined)) return "";
       const mask = options.fade ? ` mask="${fadeMask(ctx)}"` : "";
-      return `<path ${cls} d="${areaPath(curve, px, pt, pb)}"${paint}${mask}/>`;
+      const vector = options.stroke === undefined ? "" : nonScaling(ctx);
+      return `<path ${cls} d="${areaPath(curve, px, pt, pb)}"${paint}${mask}${vector}/>`;
     },
   };
 }

@@ -45,7 +45,7 @@ export function plot(options: PlotOptions): string {
     y: r.y.scale,
     width: r.innerWidth,
     height: r.innerHeight,
-    stretch: false,
+    stretch: r.stretch,
     def(tag, a, children) {
       const body = `${attrs(a)}>${children}</${tag}>`;
       let ref = seen.get(tag + body);
@@ -64,8 +64,11 @@ export function plot(options: PlotOptions): string {
   });
 
   const label = options.label ? escapeAttr(options.label) : "";
-  const cls = options.className ? `chart ${escapeAttr(options.className)}` : "chart";
-  let svg = `<svg viewBox="0 0 ${num(r.width)} ${num(r.height)}" class="${cls}"`;
+  let cls = r.stretch ? "chart chart-stretch" : "chart";
+  if (options.className) cls += ` ${escapeAttr(options.className)}`;
+  let svg = `<svg viewBox="0 0 ${num(r.width)} ${num(r.height)}"`;
+  if (r.stretch) svg += ` preserveAspectRatio="none"`;
+  svg += ` class="${cls}"`;
   svg += label ? ` role="img" aria-label="${label}">` : ` aria-hidden="true">`;
   if (typeof options.description === "string" && options.description) {
     svg += `<desc>${escapeText(options.description)}</desc>`;

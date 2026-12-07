@@ -11,7 +11,7 @@ import { escapeAttr } from "../svg/write.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
 import type { NumberChannel } from "./channel.ts";
 import type { Channel } from "./channel.ts";
-import { checkCurve, checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
+import { checkCurve, checkStroke, classAttr, hasRun, nonScaling, strokeAttrs } from "./mark.ts";
 import type { ChannelData, Mark, RenderContext, StrokeStyle } from "./mark.ts";
 
 export interface LineStyle extends StrokeStyle {
@@ -46,7 +46,7 @@ export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options
       if (!hasRun([px, py], 2, defined)) return "";
       return (
         `<path ${cls} d="${linePath(curve, px, py)}" fill="none" stroke="${stroke}" ` +
-        `stroke-width="${width}"${extra} stroke-linejoin="round" stroke-linecap="round"/>`
+        `stroke-width="${width}"${extra} stroke-linejoin="round" stroke-linecap="round"${nonScaling(ctx)}/>`
       );
     },
   };

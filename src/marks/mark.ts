@@ -117,7 +117,7 @@ export function checkFill(style: FillStyle): void {
 }
 
 /** Plot's `isNoneish`: no colour given, or "none" in any case and spacing. */
-function noneish(colour: string | undefined): boolean {
+export function noneish(colour: string | undefined): boolean {
   return colour === undefined || /^\s*none\s*$/i.test(colour);
 }
 
@@ -147,6 +147,11 @@ export function strokeAttrs(style: StrokeStyle): string {
   }
   if (style.opacity !== undefined) out += ` opacity="${style.opacity}"`;
   return out;
+}
+
+/** Under `stretch`, strokes keep their width as the viewBox stretches (architecture §Output SVG). */
+export function nonScaling(ctx: RenderContext): string {
+  return ctx.stretch ? ' vector-effect="non-scaling-stroke"' : "";
 }
 
 /** `class="base[ className]"`, escaped. */

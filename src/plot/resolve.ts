@@ -96,6 +96,8 @@ export interface Resolved {
   readonly innerWidth: number;
   readonly innerHeight: number;
   readonly fontSize: number;
+  /** Margins 0, no axes or grid; the SVG stretches to its box (§Stretch). */
+  readonly stretch: boolean;
   readonly x: ResolvedScale;
   readonly y: ResolvedScale;
   /** The marks that are drawable under the resolved scales, in order. */
@@ -137,7 +139,8 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
       if (axis === "y" || typeof t !== "string") finiteValue(`${axis}.ticks`, t);
     });
   }
-  if (o.inset !== undefined) unsupported(`${axis}.inset`);
+  checkFinite(`${axis}.inset`, o.inset);
+  if (o.inset !== undefined && o.inset < 0) badNumber(`${axis}.inset must be ≥ 0`);
   for (const k of ["padding", "paddingInner"] as const) {
     checkFinite(`${axis}.${k}`, o[k]);
     if (o[k] !== undefined && !(o[k] >= 0 && o[k] <= 1))
@@ -196,7 +199,6 @@ function validate(o: PlotOptions): void {
   }
   if (o.id !== undefined && !ID.test(o.id)) fail(`id must match ${String(ID)}`);
   if (typeof o.description === "function") unsupported("a function description");
-  if (o.stretch) unsupported("stretch");
   checkScaleOptions("x", o.x ?? {});
   checkScaleOptions("y", o.y ?? {});
 }
@@ -474,11 +476,17 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const fontSize = options.font?.size ?? DEFAULT_FONT_SIZE;
   const metrics = options.font?.metrics ?? sans;
   const locale = resolveLocale(options.locale);
-  const m = options.margin ?? {};
+  const stretch = options.stretch === true;
+  if (stretch && marks.some((mk) => mk.kind === "dot"))
+    fail("dot cannot be used in a stretch plot");
+  // Under stretch: margins 0, no axes, no grid (§Stretch).
+  const m = stretch ? { top: 0, right: 0, bottom: 0, left: 0 } : (options.margin ?? {});
+  const xAxisOn = !stretch && xo.axis !== false;
+  const yAxisOn = !stretch && yo.axis !== false;
   const right = m.right ?? 16;
   const minLeft = m.left ?? 0;
-  const xAxis = ex !== undefined && xo.axis !== false;
-  const yAxis = ey !== undefined && yo.axis !== false;
+  const xAxis = ex !== undefined && xAxisOn;
+  const yAxis = ey !== undefined && yAxisOn;
   const xType: ScaleType = xTypeOption ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
   const band = xType === "band" ? bandKeys(marks, xo) : undefined;
   if (band && band.keys.length === 0) return undefined;
@@ -493,15 +501,31 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     fail("x.ticks must be numbers or Dates");
   }
   // Margins come from options and kinds, never from labels (layout order, step 2).
-  // While y labels may show, top and bottom keep F/2 so the end labels stay inside.
-  const yRoom = yo.axis !== false ? fontSize / 2 : 0;
-  const top = Math.max(m.top ?? 16, yRoom);
-  const bottomFor = (lines: number) =>
-    Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : yRoom);
-  // The inner-size check depends on options only, so it assumes one line of x labels.
-  if (height - top - bottomFor(xo.axis !== false ? 1 : 0) <= 0 || width - minLeft - right <= 0) {
+  // While y labels may show (a bound y with its axis on), top and bottom keep F/2 so the
+  // end labels stay inside. The size checks below depend on options only, so they keep
+  // the room whenever the axis is on (conservative).
+  const room = (on: boolean) => (on ? fontSize / 2 : 0);
+  const topFor = (on: boolean) => Math.max(m.top ?? 16, room(on));
+  const bottomWith = (on: boolean, lines: number) =>
+    Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : room(on));
+  const top = topFor(yAxis);
+  const bottomFor = (lines: number) => bottomWith(yAxis, lines);
+  // The inner-size check assumes one line of x labels.
+  const checkTop = topFor(yAxisOn);
+  if (
+    height - checkTop - bottomWith(yAxisOn, xAxisOn ? 1 : 0) <= 0 ||
+    width - minLeft - right <= 0
+  ) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
+  // inset: never inverts, by the smallest inner size layout can give (D-M3-7).
+  const insetX = xo.inset ?? 0;
+  const insetY = yo.inset ?? 0;
+  // y labels may take up to the gutter cap, unless the y axis is off (always under stretch).
+  const leastWidth = width - (yAxisOn ? Math.max(GUTTER_CAP * width, minLeft) : minLeft) - right;
+  const leastHeight = height - checkTop - bottomWith(yAxisOn, xAxisOn ? 2 : 0);
+  if (insetX > 0 && 2 * insetX >= leastWidth) badNumber("x.inset leaves no inner width");
+  if (insetY > 0 && 2 * insetY >= leastHeight) badNumber("y.inset leaves no inner height");
   const yDomain: [number, number] = ey ? domainOf(yo, yType, ey) : [0, 1];
   const xDomain: [number, number] = band
     ? [0, band.keys.length - 1]
@@ -549,7 +573,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   function attempt(lines: number): Resolved | undefined {
     const bottom = bottomFor(lines);
     const innerHeight = height - top - bottom;
-    const yScale = scaleOf(yType, yDomain, [innerHeight, 0]);
+    const yScale = scaleOf(yType, yDomain, [innerHeight - insetY, insetY]);
     // y boxes: [Y − F/2, Y + F/2], ≥ F/2 apart. They are always inside the viewBox: ticks
     // lie in [0, IH], and top and bottom are ≥ F/2 while the y axis is on.
     const yOk = (ticks: readonly number[], labels: Labels) => {
@@ -575,13 +599,14 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     }
     const innerWidth = width - left - right;
     const xScale = band
-      ? bandScale(band.keys.length, [0, innerWidth], {
+      ? bandScale(band.keys.length, [insetX, innerWidth - insetX], {
           paddingInner: xo.paddingInner ?? xo.padding ?? 0.1,
           paddingOuter: xo.paddingOuter ?? xo.padding ?? 0.1,
           align: 0.5,
-          round: undefined,
+          // A stretched viewBox scales every pixel, so rounding there buys nothing.
+          round: stretch ? false : undefined,
         })
-      : scaleOf(xType as Exclude<ScaleType, "band">, xDomain, [0, innerWidth]);
+      : scaleOf(xType as Exclude<ScaleType, "band">, xDomain, [insetX, innerWidth - insetX]);
     // Ticks sit at band centres (start + bandwidth / 2); continuous scales have bandwidth 0.
     const centre = xScale.bandwidth / 2;
     // x boxes share X′ per tick, clamped into the viewBox (and right of the y labels when
@@ -666,13 +691,14 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       innerWidth,
       innerHeight,
       fontSize,
+      stretch,
       x: {
         scale: xScale,
         domain: xDomain,
         ticks: xFit.ticks,
         labels: xLabels,
         anchors: xLabels.length > 0 ? anchors(xFit.ticks, xLabels)! : [],
-        grid: ex !== undefined && xo.grid === true,
+        grid: !stretch && ex !== undefined && xo.grid === true,
       },
       y: {
         scale: yScale,
@@ -680,7 +706,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
         ticks: yFit.ticks,
         labels: yLabels,
         anchors: [],
-        grid: ey !== undefined && yo.grid !== false,
+        grid: !stretch && ey !== undefined && yo.grid !== false,
       },
       marks: drawable,
       xBands,

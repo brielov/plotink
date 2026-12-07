@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import * as d3s from "d3-scale";
 
 import { measure, sans } from "../../src/engine/metrics.ts";
-import { areaY, barY, line, lineY, plot } from "../../src/index.ts";
+import { areaY, barY, dot, line, lineY, plot, ruleX, ruleY } from "../../src/index.ts";
 import type { PlotOptions, ScaleOptions } from "../../src/index.ts";
 import { resolve } from "../../src/plot/resolve.ts";
 import { checkDefs } from "./defs.ts";
@@ -308,6 +308,92 @@ test(
       if (I5.test(svg)) throw new Error(`I5 at ${where}`);
       checkDefs(svg);
       if (!/<rect /.test(svg)) throw new Error(`I9: frame without a bar at ${where}`);
+    }
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
+
+test(
+  "random dot, rule, stretch and inset plots: never throw, I5, I9, ranges never invert",
+  () => {
+    const r = rng(0xd07);
+    for (let c = 0; c < budget(500, 50_000); c++) {
+      const values = data(r);
+      const stretch = r() < 0.4;
+      const fontSize = r() < 0.8 ? 12.5 : 8 + r() * 10;
+      const width = 40 + Math.floor(r() * 1500);
+      const minHeight = stretch ? 8 : 16 + 3 * fontSize + 16;
+      const height = Math.ceil(minHeight + r() * (600 - minHeight));
+      // An inset below half the least extent the options-only check assumes (never throws).
+      const leastW = stretch ? width : width - 0.4 * width - 16;
+      const leastH = stretch ? height : height - 16 - (14 + 2 * fontSize);
+      const inset = (least: number) => (r() < 0.5 ? undefined : r() * 0.499 * least);
+      const pick = r();
+      const marks =
+        pick < 0.3
+          ? [lineY(values), ruleY(values.slice(0, 3))]
+          : pick < 0.6 && !stretch
+            ? [dot(values, { r: r() * 6, glow: r() < 0.3, fill: r() < 0.5 ? "red" : undefined })]
+            : pick < 0.8
+              ? [
+                  areaY(values, { stroke: r() < 0.5 ? "red" : undefined }),
+                  ruleX([values.length / 2]),
+                ]
+              : [barY(values, { stroke: r() < 0.3 ? "blue" : undefined })];
+      const options: PlotOptions = {
+        width,
+        height,
+        stretch,
+        font: { size: fontSize },
+        x: { inset: inset(leastW), axis: r() < 0.2 ? false : undefined },
+        y: { inset: inset(leastH) },
+        marks,
+      };
+      const where = `seed 0xd07 case ${c}: ${JSON.stringify({ ...options, marks: values })}`;
+      let svg: string;
+      try {
+        svg = plot(options);
+      } catch (e) {
+        throw new Error(`threw at ${where}: ${String(e)}`);
+      }
+      const layout = resolve(options);
+      if ((svg === "") !== (layout === undefined)) throw new Error(`I9 at ${where}`);
+      if (layout === undefined) continue;
+      assertWellFormed(svg);
+      if (I5.test(svg)) throw new Error(`I5 at ${where}`);
+      checkDefs(svg);
+      // Non-inversion: the domain's ends project in order inside the inner plot.
+      const ix = options.x!.inset ?? 0;
+      const iy = options.y!.inset ?? 0;
+      const p = new Float64Array(2);
+      if (layout.x.scale.type !== "band") {
+        layout.x.scale.project(Float64Array.from(layout.x.domain), p);
+        const xOk =
+          layout.x.domain[0] === layout.x.domain[1]
+            ? p[0] === p[1]
+            : Math.abs(p[0]! - ix) < 1e-6 &&
+              Math.abs(p[1]! - (layout.innerWidth - ix)) < 1e-6 &&
+              p[0]! < p[1]!;
+        if (!xOk) throw new Error(`x range ${p.join()} at ${where}`);
+      }
+      layout.y.scale.project(Float64Array.from(layout.y.domain), p);
+      // A collapsed domain maps to the middle (d3); otherwise the ends sit on the inset range.
+      const collapsed = layout.y.domain[0] === layout.y.domain[1];
+      const yOk = collapsed
+        ? p[0] === p[1]
+        : Math.abs(p[0]! - (layout.innerHeight - iy)) < 1e-6 &&
+          Math.abs(p[1]! - iy) < 1e-6 &&
+          p[0]! > p[1]!;
+      if (!yOk) throw new Error(`y range ${p.join()} at ${where}`);
+      if (stretch && !svg.includes('preserveAspectRatio="none"'))
+        throw new Error(`stretch root at ${where}`);
+      // Style numbers are finite: every numeric attribute parses.
+      for (const m of svg.matchAll(
+        / (?:r|stroke-width|fill-opacity|opacity|width|height)="([^"]+)"/g,
+      )) {
+        if (!Number.isFinite(+m[1]!)) throw new Error(`style ${m[0]} at ${where}`);
+      }
     }
     expect(true).toBe(true);
   },

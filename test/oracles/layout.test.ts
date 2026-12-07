@@ -9,6 +9,7 @@ import { expect, test } from "bun:test";
 import { measure, sans } from "../../src/engine/metrics.ts";
 import { barY, line, lineY, plot } from "../../src/index.ts";
 import type { PlotOptions } from "../../src/index.ts";
+import { resolve } from "../../src/plot/resolve.ts";
 import { LONG_TIMEOUT, budget, domain, rng } from "./random.ts";
 import { assertWellFormed, parseXml } from "./xml.ts";
 
@@ -179,6 +180,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
       type: xLog ? "log" : undefined,
       axis: xAxisOff ? false : undefined,
       nice: r() < 0.3 ? true : undefined,
+      inset: r() < 0.2 ? r() * 0.1 * width : undefined,
       // A random two-line tickFormat exercises the L = 2 path on any scale type.
       tickFormat:
         r() < 0.1 ? (_v: unknown, i: number) => (i % 2 ? `t${i}\nline ${i}` : `${i}`) : undefined,
@@ -187,6 +189,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
       type: yLog ? "log" : undefined,
       axis: yAxisOff ? false : undefined,
       nice: r() < 0.5 ? true : undefined,
+      inset: r() < 0.2 ? r() * 0.1 * height : undefined,
       // Explicit arrays (thinned by every k-th value), dense enough to need thinning.
       ticks:
         r() < 0.1
@@ -198,6 +201,18 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
     },
     marks: [mark],
   };
+  // An inset the options-only check rejects is dropped: V4 checks layouts, not that error.
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      resolve(options);
+      break;
+    } catch (e) {
+      const axis = /charts-svg: ([xy])\.inset/.exec(String(e))?.[1] as "x" | "y" | undefined;
+      if (axis === undefined) break; // the main loop owns every other error
+      options[axis] = { ...options[axis], inset: undefined };
+    }
+  }
+
   const iwRough = width - 0.4 * width - 16;
   // Degrade (IH < 2F) legitimately drops the axis; liveness is for charts with room.
   const roomy = height - 16 - (14 + 2 * font) >= 2 * font;
