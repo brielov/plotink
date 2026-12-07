@@ -78,19 +78,14 @@ export function checkOptions<O>(
   return o;
 }
 
-/** The `shared` fields of `o` that are set, ready to spread into a `plot()` call. */
+/**
+ * The `shared` fields of `o`, for a `plot()` call. An undefined field passes through:
+ * `plot()` and the marks read an undefined option as an absent one.
+ */
 export function plotFields(o: object, shared: Fields = SHARED): Partial<PresetOptions> {
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(shared)) {
-    const v = (o as Record<string, unknown>)[k];
-    if (v !== undefined) out[k] = v;
-  }
+  for (const k of Object.keys(shared)) out[k] = (o as Record<string, unknown>)[k];
   return out;
-}
-
-/** `{ [key]: v }` when v is set, else `{}`: an undefined option is left out of a call. */
-export function given<K extends string, V>(key: K, v: V | undefined): { [P in K]?: V } {
-  return (v === undefined ? {} : { [key]: v }) as { [P in K]?: V };
 }
 
 /**
