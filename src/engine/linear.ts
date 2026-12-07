@@ -4,6 +4,7 @@
  * compare against d3 itself, so any "simplification" here is a behaviour change.
  */
 
+import { MAX_TIME } from "./scale.ts";
 import type { Scale } from "./scale.ts";
 
 const e10 = Math.sqrt(50);
@@ -132,7 +133,7 @@ export function linearScale(
   const span = d1 - d0;
   const constant = Number.isNaN(span) ? Number.NaN : 0.5;
   // Finite values only; on utc also none past the Date range, as Plot's `new Date(x)` makes it.
-  const limit = type === "utc" ? 8.64e15 : Number.MAX_VALUE;
+  const limit = type === "utc" ? MAX_TIME : Number.MAX_VALUE;
   return {
     type,
     bandwidth: 0,

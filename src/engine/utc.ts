@@ -6,6 +6,7 @@
  */
 
 import { tickStep } from "./linear.ts";
+import { MAX_TIME } from "./scale.ts";
 
 /** A d3-time interval on epoch milliseconds. */
 export interface Interval {
@@ -102,7 +103,7 @@ function countable(floori: Floor, offseti: Offset, field: (t: number) => number)
 
 /** ECMAScript TimeClip, which every `Date#setTime` in d3 applies. */
 export function clip(t: number): number {
-  return Math.abs(t) <= 8.64e15 ? Math.trunc(t) + 0 : Number.NaN;
+  return Math.abs(t) <= MAX_TIME ? Math.trunc(t) + 0 : Number.NaN;
 }
 
 function fixed(unit: number, field: (t: number) => number): Countable {

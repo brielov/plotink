@@ -3,6 +3,7 @@
  * checked here, so an error names the preset, not the `plot()` option it feeds.
  */
 
+import { MAX_TIME } from "../engine/scale.ts";
 import { fail } from "../errors.ts";
 import type { Mark } from "../marks/mark.ts";
 import type { PlotOptions } from "../plot/resolve.ts";
@@ -103,7 +104,7 @@ export function lastPresent(
     const xv = x.values[k]!;
     const yv = y.values[k]!;
     if (!Number.isFinite(xv) || !Number.isFinite(yv) || (log && yv <= 0)) continue;
-    if (utc && Math.abs(xv) > 8.64e15) continue; // missing on a utc x (the Date range)
+    if (utc && Math.abs(xv) > MAX_TIME) continue; // missing on a utc x (the Date range)
     return { x: x.kind === "time" ? new Date(xv) : xv, y: yv };
   }
   return undefined;

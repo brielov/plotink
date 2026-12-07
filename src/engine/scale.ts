@@ -12,6 +12,9 @@ export interface Scale {
   readonly bandwidth: number;
 }
 
+/** The Date range (ms): ECMAScript's TimeClip bound. A utc value beyond it is missing. */
+export const MAX_TIME = 8.64e15;
+
 /**
  * Coordinates at or beyond this magnitude are never written. Rounding them to two
  * decimals would overflow, and no viewBox is that large (D-M1-6).

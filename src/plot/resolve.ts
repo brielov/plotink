@@ -10,13 +10,10 @@ import { linearScale, nice as niceDomain, ticks as linearTicks } from "../engine
 import { logLabelled, logNice, logScale, logTicks } from "../engine/log.ts";
 import { measure, sans } from "../engine/metrics.ts";
 import type { FontMetrics } from "../engine/metrics.ts";
-import { defined } from "../engine/scale.ts";
+import { MAX_TIME, defined } from "../engine/scale.ts";
 import type { Scale } from "../engine/scale.ts";
 import { timeLabels } from "../engine/time-format.ts";
 import { utcNice, utcTicks } from "../engine/utc.ts";
-
-/** The Date range (ms): ECMAScript's TimeClip bound. */
-const MAX_TIME = 8.64e15;
 import {
   MAX_SIZE,
   MAX_TICKS,

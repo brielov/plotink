@@ -3,6 +3,7 @@
  * call, with a latest-point dot on each line's last present row.
  */
 
+import { MAX_TIME } from "../engine/scale.ts";
 import { fail } from "../errors.ts";
 import { areaY } from "../marks/area.ts";
 import { rows } from "../marks/channel.ts";
@@ -29,7 +30,7 @@ function inDateRange(l: Mark): boolean {
   if (!x || !y || x.kind === "ordinal" || y.kind === "ordinal") return false;
   let run = 0;
   for (let i = 0; i < x.values.length; i++) {
-    const ok = Math.abs(x.values[i]!) <= 8.64e15 && Number.isFinite(y.values[i]);
+    const ok = Math.abs(x.values[i]!) <= MAX_TIME && Number.isFinite(y.values[i]);
     run = ok ? run + 1 : 0;
     if (run >= 2) return true;
   }
