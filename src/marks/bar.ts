@@ -29,7 +29,7 @@ export function barY<T>(data: Iterable<T>, options: BarOptions<T> = {}): Mark {
   for (let i = 0; i < ys.length && !drawable; i++) {
     drawable = codes[i] !== MISSING && Number.isFinite(ys[i]);
   }
-  const group = `<g ${classAttr("chart-bar", options.className)}${fillAttrs(options, "currentColor")}>`;
+  const group = `<g ${classAttr("chart-bar", options.className)}${fillAttrs(options, "currentColor")}`;
   return {
     kind: "barY",
     drawable,
@@ -53,7 +53,7 @@ export function barY<T>(data: Iterable<T>, options: BarOptions<T> = {}): Mark {
       }
       if (!bars) return "";
       const vector = options.stroke === undefined ? "" : nonScaling(ctx);
-      return `${group.slice(0, -1)}${vector}>${bars}</g>`;
+      return `${group}${vector}>${bars}</g>`;
     },
   };
 }
