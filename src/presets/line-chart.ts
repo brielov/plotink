@@ -47,7 +47,8 @@ export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): s
     line(rows, { x, y, curve: "monotone-x", stroke: color, strokeWidth: 1.75 }),
   ];
   const last = lastPresent(rows, x, y, log === true);
-  if (last) marks.push(dot([last], { x: "x", y: "y", glow: true, fill: color }));
+  // `color` defaults to currentColor; a dot without a fill would draw Plot's hollow ring.
+  if (last) marks.push(dot([last], { x: "x", y: "y", glow: true, fill: color ?? "currentColor" }));
   return plot({
     ...plotFields(o),
     width: o.width,
@@ -97,7 +98,7 @@ export function multiLineChart(
     marks.push(l);
     const last = lastPresent(data, "x", "y");
     if (last) {
-      marks.push(dot([last], { x: "x", y: "y", r: 3, fill: color }));
+      marks.push(dot([last], { x: "x", y: "y", r: 3, fill: color ?? "currentColor" }));
       lasts.push([label ?? `Series ${n + 1}`, last.y]);
     }
   }

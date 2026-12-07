@@ -92,7 +92,7 @@ function checkSizes(sizes: unknown): readonly Size[] {
       const prev = (sizes[i - 1] as Size).width;
       if (!(width > prev)) badNumber("responsive sizes must have strictly ascending widths");
       if (width / prev > MAX_RATIO)
-        badNumber(`responsive adjacent widths must differ by at most ${MAX_RATIO}× (D21)`);
+        badNumber(`responsive adjacent widths must differ by at most ${MAX_RATIO}×`);
     }
   }
   return sizes as readonly Size[];

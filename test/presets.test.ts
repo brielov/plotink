@@ -104,7 +104,14 @@ describe("preset ≡ call", () => {
           }),
           ...(k < 0
             ? []
-            : [dot([{ x: xAt(k), y: yAt(k) }], { x: "x", y: "y", glow: true, ...fill })]),
+            : [
+                dot([{ x: xAt(k), y: yAt(k) }], {
+                  x: "x",
+                  y: "y",
+                  glow: true,
+                  fill: color ?? "currentColor",
+                }),
+              ]),
         ],
       });
       const got = lineChart(data, { width: 720, height: 260, label, x, y, color, log });
@@ -150,7 +157,7 @@ describe("preset ≡ call", () => {
             x: "x",
             y: "y",
             r: 3,
-            ...(s.color === undefined ? {} : { fill: s.color }),
+            fill: s.color ?? "currentColor",
           }),
         ]),
         description: (f) =>
@@ -247,7 +254,7 @@ describe("the latest-point dot and drawn series", () => {
             curve: "monotone-x",
           }),
           line(data, { x: "t", y: "v", curve: "monotone-x", strokeWidth: 1.75 }),
-          dot([{ x, y }], { x: "x", y: "y", glow: true }),
+          dot([{ x, y }], { x: "x", y: "y", glow: true, fill: "currentColor" }),
         ],
       });
     expect(lin).toBe(byHand({ type: "linear" }, 2, -1));
@@ -313,6 +320,16 @@ describe("the latest-point dot and drawn series", () => {
       multiLineChart(series, { width: 400, height: 200, label: "M", description: false }),
     ).not.toContain("<desc>");
   });
+});
+
+test("without color, markers are solid currentColor, as with color: currentColor", () => {
+  const h = [1, 3, 2].map((v, t) => ({ t, v }));
+  const o = { width: 400, height: 200, x: "t", y: "v" } as const;
+  expect(lineChart(h, o)).toBe(lineChart(h, { ...o, color: "currentColor" }));
+  const s = [{ data: h.map(({ t, v }) => ({ x: t, y: v })) }];
+  expect(multiLineChart(s, { width: 400, height: 200 })).toBe(
+    multiLineChart([{ ...s[0]!, color: "currentColor" }], { width: 400, height: 200 }),
+  );
 });
 
 test("bars: a zero rule only when the minimum finite value is below 0", () => {

@@ -240,7 +240,8 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
 
 - Shared options: `width`, `height` (required, except `sparkline`/`bars`: 120 × 32),
   `label`, `description`, `locale`, `className`, `id`, and `font` (not on `sparkline`/`bars`).
-  `color` is the fill and stroke (default `currentColor`); `lineChart` takes `log: true`.
+  `color` is the fill and stroke (default `currentColor`; leaving it out and passing
+  `"currentColor"` draw the same); `lineChart` takes `log: true`.
 - `lineChart` draws an area to the bottom, a smooth line and a glowing dot on the **last
   present point**: the last row whose y is a finite number (> 0 on `log`) and whose x is a
   valid Date or finite number, read through your `x`/`y` at that row's index. With only one
@@ -252,6 +253,12 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   build your legend with the same test so it matches. Its default description lists the
   drawn series' labels (or `Series n`, by input position) with their last values.
 - `bars` emphasizes the last bar and adds a zero line when a value is negative.
+- `sparkline` and `bars` stretch to their box's width and height: give the box (a table
+  cell, a `div`) a height, e.g. `height: 32px`; with only a width, the chart keeps its
+  120:32 ratio.
+- Default descriptions (labelled, no `description`) come from a line or area: `lineChart`,
+  `sparkline` and `multiLineChart` (its own wording) get one; `bars`, and a `lineChart`
+  with a single point, do not. Pass `description` to say more.
 
 ## Responsive
 
