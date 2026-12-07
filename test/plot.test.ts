@@ -259,6 +259,8 @@ describe("option coverage", () => {
     expect(() => plot({ ...goal, width: 0 })).toThrow(RangeError);
     expect(() => plot({ ...goal, y: { domain: [new Date(0), new Date(1)] } })).toThrow(TypeError);
     expect(() => plot({ ...goal, id: "1" })).toThrow(TypeError);
+    expect(() => plot({ ...goal, y: { ticks: "5" as never } })).toThrow(TypeError);
+    expect(() => lineY([1, 2], { strokeWidth: "2" as never })).toThrow(TypeError);
   });
 
   test("explicit domain, nice and zero apply", () => {

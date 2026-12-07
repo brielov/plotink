@@ -15,9 +15,9 @@ export function badNumber(message: string): never {
   throw new RangeError(`charts-svg: ${message}`);
 }
 
-/** Throws unless `v` is undefined or a finite number. */
+/** Throws unless `v` is undefined or a finite number: TypeError for a non-number. */
 export function checkFinite(name: string, v: unknown): void {
-  if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v))) {
-    badNumber(`${name} must be a finite number`);
-  }
+  if (v === undefined) return;
+  if (typeof v !== "number") fail(`${name} must be a number`);
+  if (!Number.isFinite(v)) badNumber(`${name} must be a finite number`);
 }
