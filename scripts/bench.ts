@@ -130,14 +130,12 @@ const workloads: Workload[] = [
   },
   {
     name: "multi-line: 3 × 1825, 720×260",
-    options: () => ({
-      width: 720,
-      height: 260,
-      marks: multi.flatMap((d) => [
+    options: at(() =>
+      multi.flatMap((d) => [
         line(d, { x: "x", y: "y", curve: "monotone-x" }),
         dot([d.at(-1)!], { x: "x", y: "y", r: 3, fill: "currentColor" }),
       ]),
-    }),
+    ),
     runs: 200,
     target: 2,
   },
