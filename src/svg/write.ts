@@ -51,8 +51,17 @@ export function escapeAttr(value: string): string {
  * defined coordinates (`defined` in the engine); anything else is a bug.
  */
 export function num(v: number): string {
-  const r = Math.round(v * 100) / 100;
-  if (!Number.isFinite(r))
+  const n = Math.round(v * 100);
+  if (!Number.isFinite(n))
     throw new Error(`charts-svg: internal error, non-finite coordinate ${v}`);
-  return String(r);
+  // Integer hundredths format faster than a fractional double (perf log, M3 guard): write
+  // the whole part and up to two decimals as String(n / 100) would. Below 1e15 hundredths a
+  // decimal has at most 15 significant digits, so it round-trips and String agrees; past
+  // that (never a real coordinate) the double path keeps the old output.
+  if (n % 100 === 0 || n >= 1e15 || n <= -1e15) return String(n / 100);
+  const m = n < 0 ? -n : n;
+  const f = m % 100;
+  const whole = (m - f) / 100;
+  const sign = n < 0 ? "-" : "";
+  return `${sign}${whole}.${f % 10 === 0 ? f / 10 : f < 10 ? `0${f}` : f}`;
 }
