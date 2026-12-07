@@ -37,12 +37,15 @@ function at(t: number): Date {
 type Floor = (t: number) => number;
 type Offset = (t: number, step: number) => number;
 
-/** d3-time's `timeInterval`, minus the parts the ticker never calls. */
+/**
+ * d3-time's `timeInterval`, minus the parts the ticker never calls. Inputs pass through
+ * TimeClip first, as d3's `new Date(+date)` does, so fractional ms truncate.
+ */
 function interval(floori: Floor, offseti: Offset): Interval {
   const self: Interval = {
-    floor: floori,
-    offset: (t, step) => offseti(t, Math.floor(step)),
-    ceil: (t) => floori(offseti(floori(t - 1), 1)),
+    floor: (t) => floori(clip(t)),
+    offset: (t, step) => offseti(clip(t), Math.floor(step)),
+    ceil: (t) => floori(offseti(floori(clip(t) - 1), 1)),
     range(start, stop) {
       const out: number[] = [];
       let t = self.ceil(start);
@@ -173,7 +176,7 @@ function milliseconds(k: number): Interval | null {
   );
 }
 
-export const utcYear = utcYears(1)!;
+export const utcYear: Countable = { ...utcYears(1)!, every: utcYears };
 export { utcMonth, unixDay as utcDay, utcHour, utcMinute, utcSecond };
 
 type Entry = readonly [Countable | "week", number, number];
@@ -195,7 +198,7 @@ const TICK_INTERVALS: readonly Entry[] = [
   ["week", 1, WEEK],
   [utcMonth, 1, MONTH],
   [utcMonth, 3, 3 * MONTH],
-  [utcYear as Countable, 1, YEAR],
+  [utcYear, 1, YEAR],
 ];
 
 /** d3-time's `utcTickInterval`: the interval for about `count` ticks over [start, stop]. */
@@ -212,11 +215,13 @@ export function utcTickInterval(start: number, stop: number, count: number): Int
   const upper = TICK_INTERVALS[i]!;
   const [t, step] = target / lower[2] < upper[2] / target ? lower : upper;
   if (t === "week") return utcSunday;
-  return step === 1 && t === utcYear ? utcYear : t.every(step);
+  return t.every(step);
 }
 
 /** d3-time's `utcTicks`: calendar ticks over [start, stop], reversed with the domain. */
 export function utcTicks(start: number, stop: number, count: number): number[] {
+  start = clip(start);
+  stop = clip(stop);
   const reverse = stop < start;
   if (reverse) [start, stop] = [stop, start];
   const iv = utcTickInterval(start, stop, count);
@@ -226,6 +231,7 @@ export function utcTicks(start: number, stop: number, count: number): number[] {
 
 /** d3-scale's calendar `nice(count)`: floor the start and ceil the end to the tick interval. */
 export function utcNice(domain: readonly [number, number], count = 10): [number, number] {
+  domain = [clip(domain[0]), clip(domain[1])];
   const iv = utcTickInterval(domain[0], domain[1], count);
   if (!iv) return [domain[0], domain[1]];
   const reverse = domain[1] < domain[0];

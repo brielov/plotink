@@ -26,6 +26,8 @@ function timeDomain(r: () => number): [number, number] {
         ? 0
         : Date.UTC(1970 + Math.floor(r() * 80), 0, 1) + Math.floor(r() * 31536e6);
   if (r() < 0.04) return [base, base];
+  // Fractional ms (numbers on a utc scale): d3 truncates them through Date.
+  if (r() < 0.1) return [base + r() * 0.999 - 0.5, base + 1 + r() * 5000.5];
   const unit = MS_SPANS[Math.floor(r() * MS_SPANS.length)]!;
   const span = Math.max(1, Math.round(unit * (0.2 + r() * 30)));
   const end = Math.min(8.64e15, base + span);
@@ -57,7 +59,10 @@ test(
       );
       if ((iv === null) !== (ref === null)) throw new Error(`interval null differs at ${where}`);
       if (iv && ref) {
-        const probe = Math.min(d0, d1) + Math.floor(r() * (Math.abs(d1 - d0) + 1));
+        const probe =
+          Math.min(d0, d1) +
+          Math.floor(r() * (Math.abs(d1 - d0) + 1)) +
+          (r() < 0.3 ? r() - 0.5 : 0);
         const a = [iv.floor(probe), iv.ceil(probe), iv.offset(probe, 3), iv.offset(probe, -2)];
         const b = [
           +ref.floor(new Date(probe)),
@@ -70,8 +75,10 @@ test(
       }
 
       const niceCount = r() < 0.5 ? 10 : count;
-      const ourNice = list(utcNice([d0, d1], niceCount));
-      const theirNice = list(d3s.scaleUtc().domain([d0, d1]).nice(niceCount).domain());
+      // scaleUtc rounds a numeric domain (d3-scale time.js); resolve() does the same first.
+      const rd: [number, number] = [Math.round(d0), Math.round(d1)];
+      const ourNice = list(utcNice(rd, niceCount));
+      const theirNice = list(d3s.scaleUtc().domain(rd).nice(niceCount).domain());
       if (ourNice !== theirNice) {
         throw new Error(`nice(${niceCount}) differs at ${where}\n${ourNice}\n${theirNice}`);
       }
