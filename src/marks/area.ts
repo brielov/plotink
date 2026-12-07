@@ -74,20 +74,18 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
       const pt = new Float64Array(n);
       ctx.x.project(xs, px);
       ctx.y.project(tops, pt);
-      let pb: Float64Array;
-      let m: number;
+      const edges = [pt];
       if (bottoms) {
-        pb = new Float64Array(n);
-        ctx.y.project(bottoms, pb);
-        if (!hasRun([px, pt, pb], 2, defined)) return "";
-        m = thinned(px, [pt, pb], ctx.width);
-      } else {
-        // A one-edge area's bottom is a constant, always defined: it neither decides
-        // drawability nor thins, and is filled at the kept length.
-        if (!hasRun([px, pt], 2, defined)) return "";
-        m = thinned(px, [pt], ctx.width);
-        pb = new Float64Array(m).fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
+        const projected = new Float64Array(n);
+        ctx.y.project(bottoms, projected);
+        edges.push(projected);
       }
+      if (!hasRun([px, ...edges], 2, defined)) return "";
+      const m = thinned(px, edges, ctx.width);
+      // A one-edge area's bottom is a constant, always defined: it neither decides
+      // drawability nor thins, and is filled at the kept length.
+      const pb =
+        edges[1] ?? new Float64Array(m).fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
       const mask = options.fade ? ` mask="${fadeMask(ctx)}"` : "";
       const vector = options.stroke === undefined ? "" : nonScaling(ctx);
       return `<path ${cls} d="${areaPath(curve, px.subarray(0, m), pt.subarray(0, m), pb.subarray(0, m))}"${paint}${mask}${vector}/>`;
