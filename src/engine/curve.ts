@@ -187,6 +187,7 @@ function emitter(curve: Curve, p: Path): Emitter {
  * both coordinates are defined; undefined points break the line.
  */
 export function linePath(curve: Curve, px: Float64Array, py: Float64Array): string {
+  if (curve === "linear") return linearPath(px, py);
   const p = new Path();
   const e = emitter(curve, p);
   let on = false;
@@ -200,6 +201,29 @@ export function linePath(curve: Curve, px: Float64Array, py: Float64Array): stri
     if (ok) e.point(px[i]!, py[i]!);
   }
   return p.d;
+}
+
+/**
+ * curveLinear's output for a line, written into a local string: the emitter protocol costs
+ * 45% on 100k points (perf log, M3 guard), and linear is the common large case. A one-point
+ * run is `Mx,yZ`, as curveLinear writes it.
+ */
+function linearPath(px: Float64Array, py: Float64Array): string {
+  let d = "";
+  let run = 0;
+  for (let i = 0; i < px.length; i++) {
+    const x = px[i]!;
+    const y = py[i]!;
+    if (defined(x) && defined(y)) {
+      d += `${run === 0 ? "M" : "L"}${r(x)},${r(y)}`;
+      run++;
+    } else {
+      if (run === 1) d += "Z";
+      run = 0;
+    }
+  }
+  if (run === 1) d += "Z";
+  return d;
 }
 
 /**
