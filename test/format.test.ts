@@ -272,3 +272,25 @@ describe("time labels in locales with native digits", () => {
     });
   }
 });
+
+test("exactLabel writes each number at its fewest exact significant digits (integers too)", async () => {
+  const { exactLabel } = await import("../src/engine/format.ts");
+  const search = (t: number) => {
+    for (let p = 1; p < 17; p++) if (+t.toPrecision(p) === t) return p;
+    return 17;
+  };
+  const reference = (v: number) =>
+    new Intl.NumberFormat("en-US", { maximumSignificantDigits: search(v) })
+      .format(v)
+      .replace("-", "−");
+  let s = 31;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const values = [0, 1, -1, 10, 1200, -3400000, 9007199254740991, 1e15, 0.5, 1.25, -2.675, 1e-7];
+  for (let i = 0; i < 20_000; i++) {
+    const int = Math.round((r() - 0.5) * 10 ** (r() * 15)) * 10 ** Math.floor(r() * 3);
+    values.push(int, (r() - 0.5) * 10 ** (r() * 8 - 2));
+  }
+  for (const v of values)
+    if (exactLabel(v, "en-US") !== reference(v))
+      throw new Error(`${v}: ${exactLabel(v, "en-US")} ≠ ${reference(v)}`);
+});

@@ -162,6 +162,15 @@ export function cacheSize(): number {
 
 /** The fewest significant digits (1–17) that write `t` exactly. */
 function exactDigits(t: number): number {
+  // A safe integer's are its digits without trailing zeros: no toPrecision search (500
+  // band keys spent a quarter of the render there; perf log, full pass).
+  if (Number.isSafeInteger(t) && t !== 0) {
+    let m = Math.abs(t);
+    while (m % 10 === 0) m /= 10;
+    let d = 1;
+    for (let p = 10; p <= m; p *= 10) d++;
+    return d;
+  }
   for (let p = 1; p < 17; p++) if (+t.toPrecision(p) === t) return p;
   return 17;
 }
