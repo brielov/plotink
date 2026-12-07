@@ -179,4 +179,21 @@ describe("wording", () => {
     );
     expect(descOf(plot(opts))).not.toContain("0.00 ");
   });
+
+  test("with fewer than 2 y ticks, the compact range is judged on the domain ends", () => {
+    const opts: PlotOptions = {
+      width: 120,
+      height: 32,
+      stretch: true,
+      y: { ticks: [] },
+      label: "B",
+      marks: [lineY([1.2e9, 3.4e9])],
+    };
+    const c = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
+    expect(descOf(plot(opts))).toBe(
+      `B. ${c.format(1.2e9)} – ${c.format(3.4e9)}. ${c.format(1.2e9)} – ${c.format(3.4e9)}.`,
+    );
+    // The same data with its ticks reads the same.
+    expect(descOf(plot({ ...opts, y: {} }))).toBe(descOf(plot(opts)));
+  });
 });

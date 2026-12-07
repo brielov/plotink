@@ -199,7 +199,8 @@ export function valueFormatters(
   yLog: boolean,
   locale: string,
 ): Formatters {
-  // Fewer than 2 ticks (a stretch chart has none): the step of 10 ticks over the domain.
+  // Fewer than 2 ticks (only with an explicit `ticks` list or count): the step of 10 ticks
+  // over the domain, and the domain ends stand in for the tick labels below.
   const step = Math.abs(
     yTicks.length > 1 ? yTicks[1]! - yTicks[0]! : tickStep(yDomain[0], yDomain[1], 10),
   );
@@ -207,7 +208,7 @@ export function valueFormatters(
   const tick = fixed(locale, p);
   let widest = 0;
   let largest = 0;
-  for (const t of yTicks) {
+  for (const t of yTicks.length > 1 ? yTicks : yDomain) {
     widest = Math.max(widest, tick.format(t).length);
     largest = Math.max(largest, Math.abs(t));
   }
