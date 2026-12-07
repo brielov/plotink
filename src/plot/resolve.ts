@@ -22,6 +22,9 @@ export function project(values: readonly number[], scale: Scale): Float64Array {
   return out;
 }
 
+/** Tick labels, each as its lines. */
+type Labels = readonly (readonly string[])[];
+
 export interface ScaleOptions {
   type?: "linear" | "log" | "utc" | "band";
   domain?: readonly [number | Date, number | Date] | readonly (string | number | Date)[];
@@ -64,7 +67,7 @@ export interface ResolvedScale {
   readonly domain: readonly [number, number];
   readonly ticks: readonly number[];
   /** Tick labels as their lines (one, or two on utc), or empty when the axis is hidden. */
-  readonly labels: readonly (readonly string[])[];
+  readonly labels: Labels;
   /** x only: each label's anchored position, its tick clamped so the label stays inside. */
   readonly anchors: readonly number[];
   readonly grid: boolean;
@@ -255,12 +258,12 @@ function labelsFor(
   count: number,
   locale: string,
   lines: number,
-): string[][] {
-  const base: (readonly string[])[] =
+): Labels {
+  const base: Labels =
     type === "utc"
       ? timeLabels(ticks, locale).map((l) => l.slice(0, lines))
       : numberLabels(ticks, d[0], d[1], count, locale).map((l) => [l]);
-  if (!o.tickFormat) return base.map((l) => [...l]);
+  if (!o.tickFormat) return base;
   return ticks.map((t, i) => {
     const value = type === "utc" ? new Date(t) : t;
     const parts = String(o.tickFormat!(value, i, base[i]!.join("\n"))).split("\n");
@@ -326,8 +329,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     d: readonly [number, number],
     hint: number,
     lines: number,
-    ok: (ticks: readonly number[], labels: readonly string[][]) => boolean,
-  ): { ticks: number[]; labels: string[][] } {
+    ok: (ticks: readonly number[], labels: Labels) => boolean,
+  ): { ticks: number[]; labels: Labels } {
     let count = countOf(o, hint);
     const all = tickValues(o, type, d, count);
     let ticks = all;
@@ -381,7 +384,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     // a big font makes the bottom y label reach the x band); rows ≥ F/2 apart.
     const lo = fontSize > 16 && yLabels.length > 0 ? 0 : -left;
     const hi = innerWidth + right;
-    const anchors = (ticks: readonly number[], labels: readonly string[][]) => {
+    const anchors = (ticks: readonly number[], labels: Labels) => {
       const xs = project(ticks, xScale);
       const out: number[] = [];
       for (let i = 0; i < ticks.length; i++) {
@@ -391,7 +394,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       }
       return out;
     };
-    const xOk = (ticks: readonly number[], labels: readonly string[][]) => {
+    const xOk = (ticks: readonly number[], labels: Labels) => {
       const at = anchors(ticks, labels);
       if (at === undefined) return false;
       const order = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
