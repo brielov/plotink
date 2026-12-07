@@ -102,6 +102,12 @@ describe("rules", () => {
     );
     expect(() => ruleX(3 as never)).toThrow("charts-svg: ruleX values must be iterable");
     expect(() => ruleY([1], { strokeWidth: NaN })).toThrow(RangeError);
+    expect(() => ruleY([1], { fill: "red" } as never)).toThrow(
+      "charts-svg: fill on ruleY is not supported yet",
+    );
+    expect(() => lineY([1], { fillOpacity: 1 } as never)).toThrow(
+      "charts-svg: fillOpacity on lineY is not supported yet",
+    );
   });
 });
 

@@ -13,7 +13,7 @@ export type RuleOptions = StrokeStyle;
 
 function rule(kind: "ruleX" | "ruleY", data: Iterable<unknown>, options: RuleOptions): Mark {
   checkIterable(data, `${kind} values`);
-  checkStroke(options);
+  checkStroke(options, kind);
   const scale = kind === "ruleX" ? "x" : "y";
   const values = Array.from(data);
   const c = positionChannel(values, (v: unknown) => v, `${kind} values`, scale);

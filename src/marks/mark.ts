@@ -76,9 +76,9 @@ export interface StrokeStyle {
 }
 
 /** Validates numeric style options up front, so bad options throw at mark creation. */
-export function checkStroke(style: StrokeStyle): void {
+export function checkStroke(style: StrokeStyle, kind: string): void {
   for (const k of ["fill", "fillOpacity"]) {
-    if (k in style) unsupported(`${k} on a line`);
+    if (k in style) unsupported(`${k} on ${kind}`);
   }
   for (const k of ["strokeWidth", "strokeOpacity", "opacity"] as const) checkFinite(k, style[k]);
 }

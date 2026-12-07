@@ -25,7 +25,7 @@ export type LineOptions<T> = LineStyle & {
 
 /** The line mark over materialized channels; shared by `line` and `lineY`. */
 export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options: LineStyle): Mark {
-  checkStroke(options);
+  checkStroke(options, kind);
   const curve = checkCurve(options.curve);
   const width = options.strokeWidth ?? 1.5;
   const stroke = escapeAttr(options.stroke ?? "currentColor");
