@@ -136,7 +136,7 @@ export function multiLineChart(
   // no point left there draws nothing, so it gets no dot and no place in the description.
   const utc = drawn.some(({ l }) => l.channels.x?.kind === "time");
   const marks: Mark[] = [];
-  const lasts: [string, unknown][] = [];
+  const lasts: [string, number][] = [];
   for (const { l, color, name } of drawn) {
     if (utc && !inDateRange(l)) continue;
     const last = lastPresent(l, false, utc);
@@ -152,7 +152,7 @@ export function multiLineChart(
     y: suffix === undefined ? undefined : { tickFormat: (_v, _i, s) => s + suffix },
     description:
       description === undefined && label
-        ? (f) => `${label}. ${lasts.map(([name, v]) => `${name} ${f.y(Number(v))}`).join("; ")}.`
+        ? (f) => `${label}. ${lasts.map(([name, v]) => `${name} ${f.y(v)}`).join("; ")}.`
         : description,
     marks,
   });
