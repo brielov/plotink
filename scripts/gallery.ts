@@ -24,14 +24,18 @@ const scoped = `${stylesheet.slice(0, at)}.dark{${DARK[1]}}`;
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
+// Scenario 2's series colours, light and dark: both pages use these.
+const SERIES_LIGHT = "--usd:#0969da;--eur:#8250df;--brl:#1a7f37;--ars:#bc4c00";
+const SERIES_DARK = "--usd:#4493f8;--eur:#ab7df8;--brl:#3fb950;--ars:#f0883e";
+
 // Page tokens for scenario 2, and layout only: no chart styling beyond `stylesheet`.
 const PAGE = `
 body { font: 14px system-ui, sans-serif; margin: 2rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .pair.stack { grid-template-columns: 1fr; }
 .light, .dark { padding: 1rem; border-radius: 8px; overflow: hidden; }
-.light { background: #ffffff; color: #1f2328; --usd: #0969da; --eur: #8250df; --brl: #1a7f37; --ars: #bc4c00; }
-.dark { background: #121212; color: #e6edf3; --usd: #4493f8; --eur: #ab7df8; --brl: #3fb950; --ars: #f0883e; }
+.light { background: #ffffff; color: #1f2328; ${SERIES_LIGHT}; }
+.dark { background: #121212; color: #e6edf3; ${SERIES_DARK}; }
 .frame { margin-bottom: 1rem; outline: 1px dashed #8888; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .pair-r3 { display: grid; grid-template-columns: 3fr 1fr; gap: 1rem; }
@@ -50,13 +54,14 @@ const page = (title: string, css: string, body: string) =>
 ${body}
 `;
 
-const pair = (html: string) =>
-  `<div class="pair"><div class="light">${html}</div><div class="dark">${html}</div></div>`;
+const pair = (light: string, dark: string, stack?: true) =>
+  `<div class="pair${stack ? " stack" : ""}"><div class="light">${light}</div><div class="dark">${dark}</div></div>`;
 
-const scenarioPanels = sections()
+const scenarios = sections();
+const scenarioPanels = scenarios
   .map(
     (s) =>
-      `<section><h2>${escape(s.title)}</h2><div class="pair${s.stack ? " stack" : ""}"><div class="light">${s.html("l")}</div><div class="dark">${s.html("d")}</div></div></section>`,
+      `<section><h2>${escape(s.title)}</h2>${pair(s.html("l"), s.html("d"), s.stack)}</section>`,
   )
   .join("\n");
 
@@ -70,7 +75,7 @@ const fixturePanels = fixtures
       : width && out.startsWith("<svg")
         ? `<div style="max-width:${width}px">${out}</div>`
         : out;
-    return `<section><h2>${escape(title)}</h2>${pair(svg)}</section>`;
+    return `<section><h2>${escape(title)}</h2>${pair(svg, svg)}</section>`;
   })
   .join("\n");
 
@@ -84,12 +89,10 @@ ${fixturePanels}`,
 );
 const scheme = page(
   "charts-svg: stylesheet under the browser's colour scheme",
-  `${stylesheet}:root{--usd:#0969da;--eur:#8250df;--brl:#1a7f37;--ars:#bc4c00}` +
+  `${stylesheet}:root{${SERIES_LIGHT}}` +
     "@media (prefers-color-scheme: dark){body{background:#121212;color:#e6edf3}" +
-    ":root{--usd:#4493f8;--eur:#ab7df8;--brl:#3fb950;--ars:#f0883e}}",
-  sections()
-    .map((s) => `<section><h2>${escape(s.title)}</h2>${s.html("s")}</section>`)
-    .join("\n"),
+    `:root{${SERIES_DARK}}}`,
+  scenarios.map((s) => `<section><h2>${escape(s.title)}</h2>${s.html("s")}</section>`).join("\n"),
 );
 const svg = embed();
 
@@ -98,7 +101,7 @@ await Bun.write(`${dir}/index.html`, index);
 await Bun.write(`${dir}/scheme.html`, scheme);
 await Bun.write(`${dir}/embed.svg`, svg);
 console.log(
-  `gallery: ${sections().length} scenario sections, ${fixtures.length} fixtures → gallery/index.html, scheme.html, embed.svg`,
+  `gallery: ${scenarios.length} scenario sections, ${fixtures.length} fixtures → gallery/index.html, scheme.html, embed.svg`,
 );
 
 // `bun run gallery --serve` also serves the pages on localhost (PORT, default 4517).

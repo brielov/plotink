@@ -35,7 +35,7 @@ const history = walk(365, 7).map((sell, i) => ({ date: day(i), sell }));
  * Scenario 1: a responsive detail chart. `id` keeps each copy's def ids its own (README
  * "Ids", architecture R3): a copy's hidden renders must not own the masks another uses.
  */
-export const detail = (id?: string) =>
+const detail = (id?: string) =>
   responsive((size) =>
     lineChart(history, { x: "date", y: "sell", label: "Daily sell price", id, ...size }),
   );
