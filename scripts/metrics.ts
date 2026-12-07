@@ -91,13 +91,21 @@ function exit(message: string): never {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) exit(USAGE);
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  if (args.length === 0) exit(USAGE);
   const packedOnly = args[0] === "--packed";
   const sources = packedOnly ? args.slice(1) : args;
   for (const a of sources) {
     if (a.startsWith("-") && a !== "--helvetica") exit(`metrics: unknown option ${a}\n\n${USAGE}`);
-    if (a !== "--helvetica" && !(await Bun.file(a).exists()))
-      exit(`metrics: no such font file: ${a}`);
+    if (a === "--helvetica") continue;
+    const stat = await Bun.file(a)
+      .stat()
+      .catch(() => undefined);
+    if (!stat) exit(`metrics: no such font file: ${a}`);
+    if (!stat.isFile()) exit(`metrics: not a font file: ${a}`);
   }
   if (sources.length === 0) exit(USAGE);
   let table: Awaited<ReturnType<typeof generate>>;

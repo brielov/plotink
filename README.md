@@ -90,8 +90,8 @@ The first and last x labels slide inward rather than overflow. When a chart is t
 for its labels (the plot would be under two font sizes tall), the year line goes first,
 then the x axis; with too few labels to say anything (under two), an axis shows none and
 keeps its grid. Explicit `ticks` arrays are thinned by keeping every k-th value. A size
-that leaves no plot even before labels (for example a height under about 45 at the default
-font) throws a `RangeError`.
+that leaves no plot even before labels (at the default font and margins, a height of 42.5 or
+less) throws a `RangeError`.
 
 **Font metrics.** Labels are measured, not rendered, so the library needs each character's
 width. `sans` (the default) is safe for Arial, Helvetica, Liberation Sans and Noto Sans;

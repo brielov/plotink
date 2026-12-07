@@ -225,7 +225,7 @@ function domainOf(
   return type === "utc" ? utcNice(d, count) : niceDomain(d, count);
 }
 
-/** A width table: 224 finite advances (code points 32–255) and a finite fallback, in em. */
+/** A width table: 224 finite non-negative advances (code points 32–255) and a finite fallback, in em. */
 function checkMetrics(t: FontMetrics): void {
   const w = (t as Partial<FontMetrics> | null)?.widths as unknown;
   const ok =
@@ -235,7 +235,7 @@ function checkMetrics(t: FontMetrics): void {
   const fallback = (t as Partial<FontMetrics> | null)?.fallback;
   if (!ok || typeof fallback !== "number" || !(fallback >= 0 && fallback < Infinity)) {
     fail(
-      "font.metrics must be { widths, fallback } with 224 finite widths (import { sans, mono })",
+      "font.metrics must be { widths, fallback } with 224 finite non-negative widths (import { sans, mono })",
     );
   }
 }
