@@ -107,8 +107,18 @@ describe("lineY", () => {
   test("rejects invalid options", () => {
     expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(RangeError);
     expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("charts-svg: opacity");
-    expect(() => lineY([1, 2], { curve: "monotone-x" })).toThrow("not supported yet");
+    expect(() => lineY([1, 2], { curve: "basis" as never })).toThrow(
+      'charts-svg: curve must be "linear", "monotone-x" or "step-after"',
+    );
     expect(() => lineY([1, 2], { fill: "red" } as never)).toThrow("not supported yet");
+  });
+
+  test("curves: monotone-x writes cubic segments, step-after right angles", () => {
+    const smooth = lineY([0, 2, 1, 3], { curve: "monotone-x" }).render(ctx(4, 0, 3));
+    expect(smooth).toMatch(/ d="M[^"]*C/);
+    const step = lineY([0, 2, 1], { curve: "step-after" }).render(ctx(3, 0, 2));
+    expect(step).not.toMatch(/ d="[^"]*C/);
+    expect(step.match(/L/g)?.length).toBe(4); // two steps, each a horizontal and a vertical
   });
 
   test("style numbers are written exactly", () => {

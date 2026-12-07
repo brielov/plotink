@@ -3,17 +3,19 @@
  * break the line. `lineY` is Plot's shorthand for x = index.
  */
 
+import { linePath } from "../engine/curve.ts";
+import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
-import { fail, unsupported } from "../errors.ts";
-import { escapeAttr, num } from "../svg/write.ts";
+import { fail } from "../errors.ts";
+import { escapeAttr } from "../svg/write.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
 import type { NumberChannel } from "./channel.ts";
 import type { Channel } from "./channel.ts";
-import { checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
+import { checkCurve, checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
 import type { ChannelData, Mark, RenderContext, StrokeStyle } from "./mark.ts";
 
 export interface LineStyle extends StrokeStyle {
-  curve?: "linear" | "monotone-x" | "step-after";
+  curve?: Curve;
 }
 
 export type LineOptions<T> = LineStyle & {
@@ -21,34 +23,10 @@ export type LineOptions<T> = LineStyle & {
   y: Channel<T, number>;
 };
 
-/**
- * Returns the linear path for projected points, in d3-path's form. Undefined points
- * break the line; a one-point segment is `Mx,yZ`, as d3-shape's curveLinear writes it.
- */
-function linearPath(px: Float64Array, py: Float64Array): string {
-  let d = "";
-  let run = 0;
-  for (let i = 0; i < px.length; i++) {
-    const x = px[i]!;
-    const y = py[i]!;
-    if (defined(x) && defined(y)) {
-      d += `${run === 0 ? "M" : "L"}${num(x)},${num(y)}`;
-      run++;
-    } else {
-      if (run === 1) d += "Z";
-      run = 0;
-    }
-  }
-  if (run === 1) d += "Z";
-  return d;
-}
-
 /** The line mark over materialized channels; shared by `line` and `lineY`. */
 export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options: LineStyle): Mark {
   checkStroke(options);
-  if (options.curve !== undefined && options.curve !== "linear") {
-    unsupported(`curve "${options.curve}"`);
-  }
+  const curve = checkCurve(options.curve);
   const width = options.strokeWidth ?? 1.5;
   const stroke = escapeAttr(options.stroke ?? "currentColor");
   const extra = strokeAttrs(options);
@@ -67,7 +45,7 @@ export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options
       ctx.y.project(y.values, py);
       if (!hasRun([px, py], 2, defined)) return "";
       return (
-        `<path ${cls} d="${linearPath(px, py)}" fill="none" stroke="${stroke}" ` +
+        `<path ${cls} d="${linePath(curve, px, py)}" fill="none" stroke="${stroke}" ` +
         `stroke-width="${width}"${extra} stroke-linejoin="round" stroke-linecap="round"/>`
       );
     },

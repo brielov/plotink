@@ -3,8 +3,9 @@
  * scales from `channels`, checks drawability, and asks each mark for its markup.
  */
 
+import type { Curve } from "../engine/curve.ts";
 import type { Scale } from "../engine/scale.ts";
-import { checkFinite, unsupported } from "../errors.ts";
+import { checkFinite, fail, unsupported } from "../errors.ts";
 import { escapeAttr } from "../svg/write.ts";
 
 export interface Mark {
@@ -80,6 +81,42 @@ export function checkStroke(style: StrokeStyle): void {
     if (k in style) unsupported(`${k} on a line`);
   }
   for (const k of ["strokeWidth", "strokeOpacity", "opacity"] as const) checkFinite(k, style[k]);
+}
+
+/** The curve option, validated; "linear" when unset. */
+export function checkCurve(curve: unknown): Curve {
+  if (curve === undefined) return "linear";
+  if (curve !== "linear" && curve !== "monotone-x" && curve !== "step-after") {
+    fail(`curve must be "linear", "monotone-x" or "step-after"`);
+  }
+  return curve;
+}
+
+/** Fill styling shared by filled marks (Plot names). */
+export interface FillStyle extends StrokeStyle {
+  fill?: string;
+  fillOpacity?: number;
+}
+
+/** Validates a filled mark's numeric style options. */
+export function checkFill(style: FillStyle): void {
+  for (const k of ["strokeWidth", "strokeOpacity", "opacity", "fillOpacity"] as const) {
+    checkFinite(k, style[k]);
+  }
+}
+
+/**
+ * A filled mark's paint, in fixed order: fill, fill-opacity, then the stroke attributes if a
+ * stroke is given. As in Plot, a given stroke turns the default fill off.
+ */
+export function fillAttrs(style: FillStyle, defaultFill: string): string {
+  const fill = style.fill ?? (style.stroke !== undefined ? "none" : defaultFill);
+  let out = ` fill="${escapeAttr(fill)}"`;
+  if (style.fillOpacity !== undefined) out += ` fill-opacity="${style.fillOpacity}"`;
+  if (style.stroke !== undefined) {
+    out += ` stroke="${escapeAttr(style.stroke)}" stroke-width="${style.strokeWidth ?? 1}"`;
+  }
+  return out + strokeAttrs(style);
 }
 
 /**
