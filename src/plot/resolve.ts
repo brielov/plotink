@@ -65,7 +65,7 @@ export interface PlotOptions {
 }
 
 /** One resolved axis: its scale, domain, ticks and their labels. */
-export interface ResolvedScale {
+interface ResolvedScale {
   readonly scale: Scale;
   readonly domain: readonly [number, number];
   readonly ticks: readonly number[];

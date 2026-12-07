@@ -15,8 +15,6 @@ interface BandOptions {
 
 interface Band extends Scale {
   readonly step: number;
-  /** Band start of each domain index. */
-  readonly starts: Float64Array;
 }
 
 /** Plot's `roundError`: the space rounding would waste on both ends of the range. */
@@ -56,7 +54,6 @@ export function bandScale(
     type: "band",
     bandwidth,
     step,
-    starts,
     project(src, dst) {
       for (let i = 0; i < src.length; i++) {
         const k = src[i]!;
