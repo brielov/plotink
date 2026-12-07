@@ -93,6 +93,27 @@ describe("line", () => {
     const c = line(data, { x: "d", y: "v" }).channels.x as { values: Float64Array };
     expect([...c.values]).toEqual([+day(0), Number.NaN, +day(2)]);
   });
+  test("a Date subclass's own getTime goes through TimeClip; plain Dates are their time value", () => {
+    class Odd extends Date {
+      override getTime(): number {
+        return super.getTime() + 0.7;
+      }
+    }
+    class Far extends Date {
+      override getTime(): number {
+        return 1e16;
+      }
+    }
+    const data = [
+      { d: day(0), v: 1 },
+      { d: new Odd(+day(1)), v: 2 },
+      { d: new Far(0), v: 3 },
+      { d: new Date(-0), v: 4 },
+    ];
+    const c = line(data, { x: "d", y: "v" }).channels.x as { values: Float64Array };
+    expect([...c.values]).toEqual([+day(0), +day(1), Number.NaN, 0]);
+    expect(Object.is(c.values[3], 0)).toBe(true);
+  });
   test("invalid Dates and later strings in a time channel are missing", () => {
     const data = [
       { d: day(0), v: 1 },

@@ -91,8 +91,10 @@ export function positionChannel<T>(
       kind = v instanceof Date ? "time" : "number";
     }
     if (kind === "time") {
-      const t = typeof v === "string" ? Number.NaN : toNumber(v);
-      values[i] = clip(t);
+      // A plain Date's time value is already TimeClipped: clip was a fifth of a 100k Date
+      // lineChart (perf log). Subclasses may override getTime, so they are clipped.
+      if (v instanceof Date && Object.getPrototypeOf(v) === Date.prototype) values[i] = v.getTime();
+      else values[i] = clip(typeof v === "string" ? Number.NaN : toNumber(v));
     } else values[i] = toNumber(v);
   }
   const c: ChannelData = { scale, kind: kind ?? "number", values };
