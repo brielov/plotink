@@ -16,20 +16,8 @@ function toNumber(v: unknown): number {
   return typeof v === "number" ? v : Number.NaN;
 }
 
-/** Reads `values` once into a Float64Array. */
-function materialize(values: Iterable<number | null | undefined>): Float64Array {
-  if (Array.isArray(values)) {
-    const out = new Float64Array(values.length);
-    for (let i = 0; i < values.length; i++) out[i] = toNumber(values[i]);
-    return out;
-  }
-  const list: number[] = [];
-  for (const v of values) list.push(toNumber(v));
-  return Float64Array.from(list);
-}
-
 /**
- * Appends the linear path for projected points to `d`, in d3-path's form. Undefined points
+ * Returns the linear path for projected points, in d3-path's form. Undefined points
  * break the line; a one-point segment is `Mx,yZ`, as d3-shape's curveLinear writes it.
  */
 function linearPath(px: Float64Array, py: Float64Array): string {
@@ -55,7 +43,7 @@ export function lineY(values: Iterable<number | null | undefined>, options: Line
   if (options.curve !== undefined && options.curve !== "linear") {
     throw new TypeError(`charts-svg: curve "${options.curve}" is not supported yet`);
   }
-  const y = materialize(values);
+  const y = Float64Array.from(values, toNumber);
   const x = new Float64Array(y.length);
   for (let i = 0; i < x.length; i++) x[i] = i;
   const width = options.strokeWidth ?? 1.5;
