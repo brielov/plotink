@@ -49,6 +49,7 @@ const year = series(365);
 const yearRows = daily(365);
 const fifteenRows = daily(5475);
 const large = series(100_000);
+const largeRows = daily(100_000);
 const spark = series(30);
 const band = daily(365).map((r, i) => ({
   date: r.date,
@@ -146,6 +147,17 @@ const workloads: Workload[] = [
     options: at(() => [lineY(large)]),
     runs: 20,
     target: 20,
+    thins: large,
+  },
+  {
+    name: "preset lineChart: 100k Date rows, 720×260",
+    render: () => lineChart(largeRows, preset),
+    runs: 20,
+  },
+  {
+    name: "large labelled: 100k points, default description, 720×260",
+    options: () => ({ width: 720, height: 260, label: "Large", marks: [lineY(large)] }),
+    runs: 20,
     thins: large,
   },
   {
