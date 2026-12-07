@@ -49,8 +49,8 @@ function makeCase(r: () => number): Case {
     if (shape < 0.8) return r() < 0.002 ? (r() - 0.5) * 20 : Math.sin(x / 40) * 0.2; // spikes
     return Math.sin((2 * Math.PI * x) / period);
   });
-  const lo = Math.min(...raw.slice(0, 1e5));
-  const hi = Math.max(...raw.slice(0, 1e5));
+  const lo = Math.min(...raw);
+  const hi = Math.max(...raw);
   const order = r();
   const gaps = r() < 0.3 ? r() * 0.01 : 0;
   const px = Float64Array.from({ length: n }, (_, i) => {
@@ -90,11 +90,11 @@ function svg(c: Case, d: string, area: boolean): string {
   );
 }
 
-function pixels(source: string, zoom: number): Uint8Array {
-  return new Resvg(source, { fitTo: { mode: "zoom", value: zoom } }).render().pixels;
+function pixels(source: string): Uint8Array {
+  return new Resvg(source).render().pixels;
 }
 
-/** Shares of all pixels whose largest channel difference exceeds 16 and 64 levels. */
+/** Shares of all pixels whose red-channel difference (the images are grey) exceeds 16 and 64 levels. */
 function greyLevels(a: Uint8Array, b: Uint8Array): [number, number] {
   let over16 = 0;
   let over64 = 0;
@@ -216,8 +216,8 @@ interface Result {
 function compare(c: Case, thinner = thin): Result {
   const { full, thinned, kept } = paths(c, thinner);
   const area = c.pb !== undefined;
-  const a = pixels(svg(c, full, area), 1);
-  const b = pixels(svg(c, thinned, area), 1);
+  const a = pixels(svg(c, full, area));
+  const b = pixels(svg(c, thinned, area));
   return {
     miss: area ? outlineMisses(c, kept) : shapeMisses(a, b, c.width + 1),
     grey: greyLevels(a, b),
@@ -252,7 +252,6 @@ for (let part = 0; part < parts; part++) {
       console.log(
         `V5 part ${part + 1}: worst grey-level share > 16 levels ${(worstGrey * 100).toFixed(2)}%, > 64 ${(worstGrey64 * 100).toFixed(2)}%`,
       );
-      expect(true).toBe(true);
     },
     LONG_TIMEOUT,
   );
