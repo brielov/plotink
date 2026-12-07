@@ -41,7 +41,11 @@ export type NumberChannel = ChannelData & { kind: "number"; values: Float64Array
 /** Reads `data` once into an array, rejecting what is not iterable. */
 export function rows<T>(data: Iterable<T>, mark: string): T[] {
   checkIterable(data, `${mark} data`);
-  return Array.from(data);
+  // A plain array is read in place (copying was a quarter of a 100k render, perf log); other
+  // iterables, and Array subclasses that may override their iterator, are copied once.
+  return Array.isArray(data) && Object.getPrototypeOf(data) === Array.prototype
+    ? (data as T[])
+    : Array.from(data);
 }
 
 function accessor<T>(channel: Channel<T, unknown>, name: string): (d: T, i: number) => unknown {
