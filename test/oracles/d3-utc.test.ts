@@ -95,6 +95,7 @@ test("utc engine equals d3 at the edges of the Date range and on fixed cases", (
     [MAX - 31536e6 * 30, MAX, 5],
     [-MAX, -MAX + 31536e6 * 30, 5],
     [Date.UTC(2024, 0, 1), Date.UTC(2025, 0, 1), 0],
+    [-0.4, 4472.3, 2], // fractional bounds near an interval midpoint: TimeClip decides
     [Date.UTC(2024, 1, 28), Date.UTC(2024, 2, 2), 10],
     [Date.UTC(2023, 11, 31, 23, 59, 59, 990), Date.UTC(2024, 0, 1, 0, 0, 0, 10), 10],
   ];
@@ -103,11 +104,20 @@ test("utc engine equals d3 at the edges of the Date range and on fixed cases", (
     const ours = list(utcTicks(d0, d1, count));
     const theirs = list(d3t.utcTicks(new Date(d0), new Date(d1), count));
     if (ours !== theirs) throw new Error(`utcTicks differ at ${where}\n${ours}\n${theirs}`);
-    const ourNice = list(utcNice([d0, d1], count || 10));
+    const iv = utcTickInterval(d0, d1, count);
+    const ref = d3t.utcTickInterval(new Date(d0), new Date(d1), count);
+    const mid = Math.floor((d0 + d1) / 2);
+    if (
+      list(iv ? [iv.floor(mid), iv.ceil(mid)] : []) !==
+      list(ref ? [ref.floor(new Date(mid)), ref.ceil(new Date(mid))] : [])
+    )
+      throw new Error(`utcTickInterval differs at ${where}`);
+    const rd: [number, number] = [Math.round(d0), Math.round(d1)];
+    const ourNice = list(utcNice(rd, count || 10));
     const theirNice = list(
       d3s
         .scaleUtc()
-        .domain([d0, d1])
+        .domain(rd)
         .nice(count || 10)
         .domain(),
     );

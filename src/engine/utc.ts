@@ -203,6 +203,8 @@ const TICK_INTERVALS: readonly Entry[] = [
 
 /** d3-time's `utcTickInterval`: the interval for about `count` ticks over [start, stop]. */
 export function utcTickInterval(start: number, stop: number, count: number): Interval | null {
+  start = clip(start);
+  stop = clip(stop);
   const target = Math.abs(stop - start) / count;
   // bisector(step).right: the number of entries whose step ≤ target; NaN searches past all.
   let i = 0;
