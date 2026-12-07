@@ -232,12 +232,9 @@ export function valueFormatters(
   const p = precisionFixed(step);
   const tick = fixed(locale, p);
   const shown = yTicks.length > 1 ? yTicks : yDomain;
+  const labels = shown.map((t) => tick.format(t));
   const f =
-    yLog ||
-    compactRange(
-      shown,
-      shown.map((t) => tick.format(t)),
-    )
+    yLog || compactRange(shown, labels)
       ? numberFormat(locale, {
           notation: "compact",
           maximumSignificantDigits: 3,
