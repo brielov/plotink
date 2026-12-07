@@ -66,7 +66,7 @@ function generate(r: () => number, width: number, edges: number): Series {
   const hole = () => [Number.NaN, Infinity, -Infinity, 2e9][Math.floor(r() * 4)]!;
   const ys = Array.from({ length: edges }, () => xs.map(() => value()));
   for (let i = 0; i < n; i++) {
-    const lead = i < 2 && r() < 0.2;
+    const lead = (i < 2 || i >= n - 2) && r() < 0.2;
     if (lead || r() < gapRate) {
       if (r() < 0.3) xs[i] = hole();
       else ys[Math.floor(r() * edges)]![i] = hole();
@@ -93,7 +93,7 @@ test(
       const s = generate(r, width, edges);
       const want = reference(s.px, s.ys);
       const got = run(s);
-      const where = `case ${c}: ${JSON.stringify(s)}`;
+      const where = { toString: () => `case ${c}: ${JSON.stringify(s)}` };
       if (got.m !== want.length) throw new Error(`kept ${got.m}, want ${want.length} at ${where}`);
       want.forEach((k, w) => {
         if (!same(got.px[w]!, s.px[k]!) || s.ys.some((y, j) => !same(got.ys[j]![w]!, y[k]!)))
