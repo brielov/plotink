@@ -88,7 +88,7 @@ interface ResolvedScale {
   readonly grid: boolean;
 }
 
-type ScaleType = "linear" | "utc" | "log" | "band";
+type ScaleType = Scale["type"];
 
 /** A band scale's keys in domain order, and their kind. */
 interface BandKeys {
