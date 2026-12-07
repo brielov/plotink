@@ -16,11 +16,22 @@ export function toNumber(v: unknown): number {
   return v == null || typeof v === "symbol" ? Number.NaN : Number(v);
 }
 
+/** Throws `<what> must be iterable` unless `value` is. */
+export function checkIterable(value: unknown, what: string): void {
+  if (
+    value == null ||
+    typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
+  ) {
+    fail(`${what} must be iterable`);
+  }
+}
+
+/** A numeric channel's data. */
+export type NumberChannel = ChannelData & { kind: "number"; values: Float64Array };
+
 /** Reads `data` once into an array, rejecting what is not iterable. */
 export function rows<T>(data: Iterable<T>, mark: string): T[] {
-  if (data == null || typeof (data as Partial<Iterable<T>>)[Symbol.iterator] !== "function") {
-    fail(`${mark} data must be iterable`);
-  }
+  checkIterable(data, `${mark} data`);
   return Array.from(data);
 }
 
@@ -37,7 +48,7 @@ export function numberChannel<T>(
   channel: Channel<T, unknown>,
   name: string,
   scale: "x" | "y",
-): ChannelData {
+): NumberChannel {
   const get = accessor(channel, name);
   const values = new Float64Array(data.length);
   for (let i = 0; i < data.length; i++) values[i] = toNumber(get(data[i]!, i));

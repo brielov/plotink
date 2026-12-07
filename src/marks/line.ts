@@ -7,6 +7,7 @@ import { defined } from "../engine/scale.ts";
 import { fail, unsupported } from "../errors.ts";
 import { escapeAttr, num } from "../svg/write.ts";
 import { numberChannel, positionChannel, rows } from "./channel.ts";
+import type { NumberChannel } from "./channel.ts";
 import type { Channel } from "./channel.ts";
 import { checkStroke, classAttr, hasRun, strokeAttrs } from "./mark.ts";
 import type { ChannelData, Mark, RenderContext, StrokeStyle } from "./mark.ts";
@@ -43,12 +44,7 @@ function linearPath(px: Float64Array, py: Float64Array): string {
 }
 
 /** The line mark over materialized channels; shared by `line` and `lineY`. */
-export function lineMark(
-  kind: string,
-  x: ChannelData,
-  y: ChannelData & { values: Float64Array },
-  options: LineStyle,
-): Mark {
+export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options: LineStyle): Mark {
   checkStroke(options);
   if (options.curve !== undefined && options.curve !== "linear") {
     unsupported(`curve "${options.curve}"`);
@@ -81,6 +77,6 @@ export function lineMark(
 export function line<T>(data: Iterable<T>, options: LineOptions<T>): Mark {
   const d = rows(data, "line");
   if (typeof options !== "object" || options === null) fail("line options must be an object");
-  const y = numberChannel(d, options.y, "line y", "y") as ChannelData & { values: Float64Array };
+  const y = numberChannel(d, options.y, "line y", "y");
   return lineMark("line", positionChannel(d, options.x, "line x", "x"), y, options);
 }
