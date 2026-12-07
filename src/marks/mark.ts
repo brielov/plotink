@@ -23,6 +23,8 @@ export type ChannelData = {
   readonly scale: "x" | "y";
   readonly band?: true;
   readonly baseline?: "zero";
+  /** x is the row index (`lineY`, or no `x` given): the default description omits it. */
+  readonly index?: true;
 } & (
   | { readonly kind: "number" | "time"; readonly values: Float64Array }
   | {

@@ -195,10 +195,14 @@ export interface Formatters {
  */
 export function valueFormatters(
   yTicks: readonly number[],
+  yDomain: readonly [number, number],
   yLog: boolean,
   locale: string,
 ): Formatters {
-  const step = yTicks.length > 1 ? Math.abs(yTicks[1]! - yTicks[0]!) : Number.NaN;
+  // Fewer than 2 ticks (a stretch chart has none): the step of 10 ticks over the domain.
+  const step = Math.abs(
+    yTicks.length > 1 ? yTicks[1]! - yTicks[0]! : tickStep(yDomain[0], yDomain[1], 10),
+  );
   const p = precisionFixed(step);
   const tick = fixed(locale, p);
   let widest = 0;

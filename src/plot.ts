@@ -4,10 +4,12 @@
  */
 
 import { valueFormatters } from "./engine/format.ts";
+import type { Formatters } from "./engine/format.ts";
+import { defined } from "./engine/scale.ts";
 import type { RenderContext } from "./marks/mark.ts";
 import { axes } from "./plot/axes.ts";
 import { resolve } from "./plot/resolve.ts";
-import type { PlotOptions } from "./plot/resolve.ts";
+import type { PlotOptions, Resolved } from "./plot/resolve.ts";
 import { fnv1a } from "./svg/hash.ts";
 import { escapeAttr, escapeText, num } from "./svg/write.ts";
 
@@ -23,6 +25,43 @@ function attrs(a: Readonly<Record<string, string | number>>): string {
     out += ` ${k}="${text}"`;
   }
   return out;
+}
+
+const SERIES = new Set(["line", "lineY", "areaY"]);
+
+/**
+ * The default description (architecture §Accessibility): from the first drawn line, lineY
+ * or areaY with a y channel, over its points whose projected x and y are both defined:
+ * `"<label>. <first x> (<first y>) – <last x> (<last y>). <min y> – <max y>."`, without the
+ * x parts when x is the row index. "" when no such mark has a point.
+ */
+function summary(label: string, r: Resolved, f: Formatters): string {
+  const mark = r.marks.find((m) => SERIES.has(m.kind) && m.channels.y);
+  const xc = mark?.channels.x;
+  if (!mark || !xc || xc.kind === "ordinal") return "";
+  const ys = (mark.channels.y as { values: Float64Array }).values;
+  const n = ys.length;
+  const px = new Float64Array(n);
+  const py = new Float64Array(n);
+  r.x.scale.project(xc.values, px);
+  r.y.scale.project(ys, py);
+  let first = -1;
+  let last = -1;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < n; i++) {
+    if (!defined(px[i]!) || !defined(py[i]!)) continue;
+    if (first < 0) first = i;
+    last = i;
+    min = Math.min(min, ys[i]!);
+    max = Math.max(max, ys[i]!);
+  }
+  if (first < 0) return "";
+  const x = (i: number) => f.x(xc.kind === "time" ? new Date(xc.values[i]!) : xc.values[i]!);
+  const ends = xc.index
+    ? `${f.y(ys[first]!)} – ${f.y(ys[last]!)}`
+    : `${x(first)} (${f.y(ys[first]!)}) – ${x(last)} (${f.y(ys[last]!)})`;
+  return `${label}. ${ends}. ${f.y(min)} – ${f.y(max)}.`;
 }
 
 export function plot(options: PlotOptions): string {
@@ -63,13 +102,16 @@ export function plot(options: PlotOptions): string {
   svg += ` class="${cls}"`;
   svg += label ? ` role="img" aria-label="${label}">` : ` aria-hidden="true">`;
   const d = options.description;
+  const f = () => valueFormatters(r.y.ticks, r.y.domain, r.y.scale.type === "log", r.locale);
   // A function gets the description formatters; its result goes through String().
   const desc =
     typeof d === "function"
-      ? String(d(valueFormatters(r.y.ticks, r.y.scale.type === "log", r.locale)))
+      ? String(d(f()))
       : typeof d === "string"
         ? d
-        : "";
+        : d === undefined && options.label
+          ? summary(options.label, r, f())
+          : "";
   if (desc) svg += `<desc>${escapeText(desc)}</desc>`;
   if (defs.length > 0) svg += `<defs>${defs.join("")}</defs>`;
   svg += `<g transform="translate(${num(r.margin.left)},${num(r.margin.top)})">${body}</g></svg>`;

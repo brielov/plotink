@@ -85,7 +85,8 @@ export function positionChannel<T>(
       values[i] = clip(t);
     } else values[i] = toNumber(v);
   }
-  return { scale, kind: kind ?? "number", values };
+  const c: ChannelData = { scale, kind: kind ?? "number", values };
+  return channel === index ? { ...c, index: true } : c;
 }
 
 /** Plot's shorthand accessors: no x is the index; no y, on data of numbers, is the value. */

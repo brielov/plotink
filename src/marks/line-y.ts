@@ -15,7 +15,7 @@ export function lineY(values: Iterable<number | null | undefined>, options: Line
   for (let i = 0; i < x.length; i++) x[i] = i;
   return lineMark(
     "lineY",
-    { scale: "x", kind: "number", values: x },
+    { scale: "x", kind: "number", values: x, index: true },
     { scale: "y", kind: "number", values: y },
     options,
   );

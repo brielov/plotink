@@ -57,7 +57,7 @@ const svg = plot({
 | `width`, `height` | Size in viewBox units (CSS px at design size). Required. |
 | `marks` | Array of marks, drawn in order. |
 | `label` | Accessible name (`role="img"`); without it the chart is `aria-hidden`. |
-| `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). |
+| `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). With a `label` and no `description`, a default is written (below). |
 | `x`, `y` | Scale options, below. |
 | `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. |
 | `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
@@ -194,8 +194,15 @@ hash.
 **Description formatters.** A function `description` receives `f.x(value)` and
 `f.y(value)`: Dates as `Jan 5, 2024` (UTC, in your locale), numbers at two more decimals
 than the y ticks, or compact (`12.3M`) on a log y or in the number labels' compact range (fixed labels over
-7 characters that reach 10,000). A
-missing value prints `""`.
+7 characters that reach 10,000); with fewer than two y ticks, at the precision ten ticks
+over the y domain would have. A missing value prints `""`.
+
+**Default description.** A labelled chart without `description` gets one from its first
+`line`, `lineY` or `areaY` with a `y`, over the points it draws:
+`Sell price. Jan 1, 2024 (1,000.00) – Dec 30, 2024 (1,280.07). 939.12 – 1,437.87.` (first
+and last point, then the y range). When x is the row index (`lineY`, or no `x`), the x
+values are left out: `Sell price. 1,000.00 – 1,280.07. 939.12 – 1,437.87.`
+Pass `description: false` for none.
 
 **Large series.** `line`, `lineY` and `areaY` with more than two points per unit of the
 plot's inner width (`width` less the margins) are thinned before they are written: within each column one unit wide, the path keeps the

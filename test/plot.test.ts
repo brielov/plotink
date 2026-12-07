@@ -42,13 +42,16 @@ describe("plot output", () => {
       role: "img",
       "aria-label": "Sell price",
     });
-    const names = nodes.slice(1).map((n) => n.attributes.class ?? n.name);
+    const names = nodes.slice(2).map((n) => n.attributes.class ?? n.name);
     const firstAxis = names.indexOf("chart-axis chart-axis-y");
     expect(names[0]).toBe("g");
     expect(names.slice(1, firstAxis).every((n) => n === "chart-grid")).toBe(true);
     expect(names.indexOf("chart-axis chart-axis-x")).toBeGreaterThan(firstAxis);
     expect(names.at(-1)).toBe("chart-line");
-    expect(nodes.some((n) => n.name === "desc" || n.name === "defs")).toBe(false);
+    // A labelled chart without `description` gets the default one (M5); no defs here.
+    expect(nodes[1]!.name).toBe("desc");
+    expect(nodes.filter((n) => n.name === "desc").length).toBe(1);
+    expect(nodes.some((n) => n.name === "defs")).toBe(false);
   });
 
   test("label, description and className are escaped; empty label is hidden", () => {

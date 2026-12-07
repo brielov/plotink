@@ -12,6 +12,7 @@ import { linearScale } from "../src/engine/linear.ts";
 import { defined } from "../src/engine/scale.ts";
 import { areaY, line, lineY, plot } from "../src/index.ts";
 import type { RenderContext } from "../src/marks/mark.ts";
+import { withoutDesc } from "./oracles/normalize.ts";
 import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
 import { reference } from "./oracles/thin-reference.ts";
 
@@ -46,7 +47,8 @@ test("below the trigger, every gallery fixture renders as at milestone-3", async
   for (const [title, svg] of fixtures) {
     const key = `fixtures: ${title}`;
     if (thins(title) || !(key in want)) continue;
-    expect(`${title} ${Bun.hash(svg()).toString(36)}`).toBe(`${title} ${want[key]}`);
+    // Normalized (M5 CP2): the default description adds <desc>, which also changes def ids.
+    expect(`${title} ${Bun.hash(withoutDesc(svg())).toString(36)}`).toBe(`${title} ${want[key]}`);
   }
 });
 
