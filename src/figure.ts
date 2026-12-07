@@ -143,14 +143,19 @@ export function standalone(svg: string, css: string = stylesheet): string {
   const close = tag[0].length - 1;
   const selfClosing = svg[close - 1] === "/";
   const open = svg.slice(0, selfClosing ? close - 1 : close);
-  const box = /\sviewBox="([^"]*)"/.exec(open);
-  if (!box) fail("standalone needs an <svg> with a viewBox");
-  const [, , w, h] = box[1]!.trim().split(/[\s,]+/);
+  // The root's attributes, whole: a name inside another attribute's value is not one.
+  const attrs = new Map<string, string>();
+  for (const [, name, dq, sq] of open.matchAll(/\s([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attrs.set(name!, dq ?? sq!);
+  }
+  const box = attrs.get("viewBox");
+  if (box === undefined) fail("standalone needs an <svg> with a viewBox");
+  const [, , w, h] = box.trim().split(/[\s,]+/);
   if (w === undefined || h === undefined) fail("standalone needs a viewBox of four numbers");
   let head = open;
-  if (!/\sxmlns="/.test(open)) head += ' xmlns="http://www.w3.org/2000/svg"';
-  if (!/\swidth="/.test(open)) head += ` width="${w}"`;
-  if (!/\sheight="/.test(open)) head += ` height="${h}"`;
+  if (!attrs.has("xmlns")) head += ' xmlns="http://www.w3.org/2000/svg"';
+  if (!attrs.has("width")) head += ` width="${w}"`;
+  if (!attrs.has("height")) head += ` height="${h}"`;
   const style =
     css === ""
       ? ""

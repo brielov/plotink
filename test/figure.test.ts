@@ -295,3 +295,29 @@ describe("responsive", () => {
     }
   });
 });
+
+test("standalone reads the root's own attributes, not names inside another one's value", () => {
+  // A value ending in `name=` meets its own closing quote: ` name="` inside the value.
+  for (const label of ["Rates xmlns=", "bar width=", "tall height=", "a viewBox="]) {
+    const svg = plot({
+      width: 400,
+      height: 200,
+      label,
+      marks: [
+        line(
+          [
+            { x: 1, y: 1 },
+            { x: 2, y: 2 },
+          ],
+          { x: "x", y: "y" },
+        ),
+      ],
+    });
+    const out = standalone(svg, "");
+    const root = /^<svg (?:[^>"']|"[^"]*"|'[^']*')*>/.exec(out)![0];
+    expect(root).toContain(' xmlns="http://www.w3.org/2000/svg"');
+    expect(root).toContain(' width="400"');
+    expect(root).toContain(' height="200"');
+    expect(root).toContain(' viewBox="0 0 400 200"');
+  }
+});
