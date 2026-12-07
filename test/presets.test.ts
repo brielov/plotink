@@ -51,11 +51,26 @@ function rows(r: () => number): Row[] {
   return out;
 }
 
-/** The spec's present row, written out independently of the preset. */
-function present(x: unknown, y: unknown, log: boolean): boolean {
-  if (y == null || x == null) return false;
+/**
+ * How a line reads its x, written out independently of the preset: the kind is the first
+ * non-null value's (a Date: time, else number); time reads strings as missing and clips at
+ * ±8.64e15; the reading is a Date for time, a number otherwise, undefined when missing.
+ */
+function lineReadsX(xs: readonly unknown[]): (v: unknown) => number | Date | undefined {
+  const time = xs.find((v) => v != null) instanceof Date;
+  return (v) => {
+    if (v == null || (time && typeof v === "string")) return undefined;
+    const n = v instanceof Date ? v.getTime() : Number(v);
+    if (!Number.isFinite(n) || (time && Math.abs(n) > 8.64e15)) return undefined;
+    return time ? new Date(n) : n;
+  };
+}
+
+/** The spec's present row: the line reads x, and y is finite (> 0 on log). */
+function present(x: number | Date | undefined, y: unknown, log: boolean): boolean {
+  if (y == null || x === undefined) return false;
   const yn = Number(y);
-  return Number.isFinite(yn) && (!log || yn > 0) && Number.isFinite(Number(x));
+  return Number.isFinite(yn) && (!log || yn > 0);
 }
 
 describe("preset ≡ call", () => {
@@ -77,8 +92,9 @@ describe("preset ≡ call", () => {
       const xFn = r() < 0.5;
       const x = xFn ? fx : ("t" as const);
       const xAt = (k: number) => (xFn ? fx(data[k]!, k) : data[k]!.t);
+      const readX = lineReadsX(data.map((_, i) => xAt(i)));
       let k = data.length - 1;
-      while (k >= 0 && !present(xAt(k), yAt(k), log)) k--;
+      while (k >= 0 && !present(readX(xAt(k)), yAt(k), log)) k--;
       const fill = color === undefined ? {} : { fill: color };
       const want = plot({
         width: 720,
@@ -105,7 +121,7 @@ describe("preset ≡ call", () => {
           ...(k < 0
             ? []
             : [
-                dot([{ x: xAt(k), y: yAt(k) }], {
+                dot([{ x: readX(xAt(k)), y: Number(yAt(k)) }], {
                   x: "x",
                   y: "y",
                   glow: true,
@@ -137,9 +153,10 @@ describe("preset ≡ call", () => {
         .map((s, n) => ({ s, n }))
         .filter(({ s }) => line(s.data, { x: "x", y: "y" }).drawable);
       const lastOf = (s: SeriesInput) => {
+        const readX = lineReadsX(s.data.map((d) => d.x));
         let k = s.data.length - 1;
-        while (k >= 0 && !present(s.data[k]!.x, s.data[k]!.y, false)) k--;
-        return s.data[k]!;
+        while (k >= 0 && !present(readX(s.data[k]!.x), s.data[k]!.y, false)) k--;
+        return { x: readX(s.data[k]!.x), y: Number(s.data[k]!.y) };
       };
       const want = plot({
         width: 720,
@@ -573,4 +590,64 @@ test("bars: one bar per value, the last emphasized at the right end; gaps do not
 
 test("barY refuses null options with the library's error", () => {
   expect(() => barY([1], null as never)).toThrow("charts-svg: barY options must be an object");
+});
+
+describe("the latest-point dot reads x as the line does", () => {
+  test("a last row the line reads as missing or coerces does not throw or change the axis", () => {
+    const day = (i: number) => new Date(Date.UTC(2024, 0, 1 + i));
+    const size = { width: 400, height: 200 };
+    const timeRows = [
+      { t: day(0), v: 1 },
+      { t: day(1), v: 2 },
+      { t: "", v: 3 },
+    ];
+    expect(() => lineChart(timeRows as never, { ...size, x: "t", y: "v" })).not.toThrow();
+    const numRows = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+      { x: "3" as never, y: 3 },
+    ];
+    expect(() => multiLineChart([{ data: numRows }], size)).not.toThrow();
+    expect(() => lineChart(numRows, { ...size, x: "x", y: "y" })).not.toThrow();
+    // A Date last in a number series is missing to the line; the axis stays linear.
+    const mixed = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+      { x: day(3) as never, y: 3 },
+    ];
+    expect(lineChart(mixed, { ...size, x: "x", y: "y" })).not.toContain(">2024<");
+  });
+
+  test("generated mixed-type rows: whenever line draws, the presets draw too", () => {
+    const r = rng(41);
+    const kinds = [
+      () => r() * 100,
+      () => String(Math.round(r() * 100)),
+      () => r() < 0.5,
+      () => new Date(Date.UTC(2020, 0, 1 + Math.floor(r() * 900))),
+      () => "",
+      () => " ",
+      () => null,
+      () => Number.NaN,
+      () => 8.64e15 + 1,
+    ];
+    const pick = () => kinds[Math.floor(r() * kinds.length)]!();
+    for (let c = 0; c < budget(300, 20_000); c++) {
+      const base =
+        r() < 0.5 ? () => r() * 100 : () => new Date(Date.UTC(2020, 0, 1 + Math.floor(r() * 900)));
+      const rows = Array.from({ length: 2 + Math.floor(r() * 6) }, () => ({
+        x: r() < 0.7 ? base() : pick(),
+        y: r() < 0.8 ? r() * 10 : pick(),
+      }));
+      if (!line(rows as never, { x: "x", y: "y" }).drawable) continue;
+      const size = { width: 400, height: 200 };
+      const where = `case ${c}: ${JSON.stringify(rows)}`;
+      try {
+        lineChart(rows as never, { ...size, x: "x", y: "y" });
+        multiLineChart([{ data: rows as never }], size);
+      } catch (e) {
+        throw new Error(`${where}: ${(e as Error).message}`);
+      }
+    }
+  });
 });

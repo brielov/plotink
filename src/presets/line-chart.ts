@@ -34,6 +34,7 @@ export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): s
   checkIterable(data, "lineChart data");
   const rows = Array.from(data);
   const { x, y, color, log } = o;
+  const subject = line(rows, { x, y, curve: "monotone-x", stroke: color, strokeWidth: 1.75 });
   const marks: Mark[] = [
     areaY(rows, {
       x,
@@ -44,9 +45,9 @@ export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): s
       curve: "monotone-x",
       fill: color,
     }),
-    line(rows, { x, y, curve: "monotone-x", stroke: color, strokeWidth: 1.75 }),
+    subject,
   ];
-  const last = lastPresent(rows, x, y, log === true);
+  const last = lastPresent(subject, log === true);
   // `color` defaults to currentColor; a dot without a fill would draw Plot's hollow ring.
   if (last) marks.push(dot([last], { x: "x", y: "y", glow: true, fill: color ?? "currentColor" }));
   return plot({
@@ -96,7 +97,7 @@ export function multiLineChart(
     const l = line(data, { x: "x", y: "y", curve: "monotone-x", stroke: color });
     if (!l.drawable) continue;
     marks.push(l);
-    const last = lastPresent(data, "x", "y");
+    const last = lastPresent(l);
     if (last) {
       marks.push(dot([last], { x: "x", y: "y", r: 3, fill: color ?? "currentColor" }));
       lasts.push([label ?? `Series ${n + 1}`, last.y]);

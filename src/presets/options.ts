@@ -4,8 +4,7 @@
  */
 
 import { fail } from "../errors.ts";
-import { toNumber } from "../marks/channel.ts";
-import type { Channel } from "../marks/channel.ts";
+import type { Mark } from "../marks/mark.ts";
 import type { PlotOptions } from "../plot/resolve.ts";
 
 /** Shared preset options, passed to `plot()` as they are. */
@@ -89,26 +88,18 @@ export function plotFields(o: object, shared: Fields = SHARED): Partial<PresetOp
 }
 
 /**
- * The last present row of `rows` for the latest-point dot: y not nullish and finite under
- * the channels' coercion (`toNumber`; > 0 on log), x likewise (a valid Date or a number).
- * Read through the caller's channels at the row's real index. Undefined when none.
+ * The latest-point dot's row: the last point `line` draws, read from its own channels
+ * (already coerced as the line reads them), y > 0 on log; a time x comes back as a Date, so
+ * the dot's channel takes the line's kind. Undefined when there is none.
  */
-export function lastPresent<T>(
-  rows: readonly T[],
-  x: Channel<T, unknown>,
-  y: Channel<T, unknown>,
-  log = false,
-): { x: unknown; y: unknown } | undefined {
-  const read = (c: Channel<T, unknown>, d: T, k: number): unknown =>
-    typeof c === "function" ? c(d, k) : d == null ? undefined : (d as Record<string, unknown>)[c];
-  for (let k = rows.length - 1; k >= 0; k--) {
-    const d = rows[k]!;
-    const yk = read(y, d, k);
-    if (yk == null) continue;
-    const yn = toNumber(yk);
-    if (!Number.isFinite(yn) || (log && yn <= 0)) continue;
-    const xk = read(x, d, k);
-    if (xk != null && Number.isFinite(toNumber(xk))) return { x: xk, y: yk };
+export function lastPresent(line: Mark, log = false): { x: number | Date; y: number } | undefined {
+  const { x, y } = line.channels;
+  if (!x || !y || x.kind === "ordinal" || y.kind === "ordinal") return undefined;
+  for (let k = y.values.length - 1; k >= 0; k--) {
+    const xv = x.values[k]!;
+    const yv = y.values[k]!;
+    if (!Number.isFinite(xv) || !Number.isFinite(yv) || (log && yv <= 0)) continue;
+    return { x: x.kind === "time" ? new Date(xv) : xv, y: yv };
   }
   return undefined;
 }

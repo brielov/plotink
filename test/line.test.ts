@@ -285,7 +285,9 @@ test("every curve draws finite paths when a pixel gap is sub-normal (data never 
           expect(svg).not.toMatch(/NaN|Infinity/);
         }
       }
-      expect(lineChart(data, { width: 640, height: 240, x: "x", y: "y" })).not.toMatch(/NaN|Infinity/);
+      expect(lineChart(data, { width: 640, height: 240, x: "x", y: "y" })).not.toMatch(
+        /NaN|Infinity/,
+      );
     }
   }
 });
