@@ -152,6 +152,9 @@ describe("standalone", () => {
       /^charts-svg: standalone css must be a string$/,
     );
     expect(() => standalone("<div></div>")).toThrow(TypeError);
+    expect(() => standalone('<svgx viewBox="0 0 1 1"></svgx>')).toThrow(
+      /^charts-svg: standalone takes an <svg …> string$/,
+    );
     expect(() => standalone('<svg class="chart"></svg>')).toThrow(/viewBox/);
     expect(() => standalone('<svg viewBox="0 0 1 1"')).toThrow(TypeError);
   });
