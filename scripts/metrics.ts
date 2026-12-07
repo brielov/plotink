@@ -73,21 +73,44 @@ export async function generate(
   return { packed, fallback, widths: widths.map((w) => w / 1000) };
 }
 
+const USAGE = `usage: bun scripts/metrics.ts [--packed] (--helvetica | <font-file>)…
+
+Prints a width table for plot's font.metrics option:
+  { widths: new Float32Array([...224 widths in em...]), fallback: <em> }
+Paste it into your code: plot({ ..., font: { metrics: <table> } }).
+
+  --helvetica   the Core-14 Helvetica metrics (Arial, Liberation Sans)
+  <font-file>   a .ttf/.otf/.woff font
+  several       the per-glyph maximum, safe for whichever of them the browser uses
+  --packed      the compact string form the library's own sans is stored in (internal)`;
+
+function exit(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
 if (import.meta.main) {
-  const sources = process.argv.slice(2);
-  if (sources.length === 0) {
-    console.error("usage: bun scripts/metrics.ts [--packed] (--helvetica | <font-file>)…");
-    process.exit(1);
+  const args = process.argv.slice(2);
+  if (args.length === 0 || args.includes("--help") || args.includes("-h")) exit(USAGE);
+  const packedOnly = args[0] === "--packed";
+  const sources = packedOnly ? args.slice(1) : args;
+  for (const a of sources) {
+    if (a.startsWith("-") && a !== "--helvetica") exit(`metrics: unknown option ${a}\n\n${USAGE}`);
+    if (a !== "--helvetica" && !(await Bun.file(a).exists()))
+      exit(`metrics: no such font file: ${a}`);
   }
-  const packedOnly = sources[0] === "--packed";
-  const { packed, fallback, widths } = await generate(...(packedOnly ? sources.slice(1) : sources));
+  if (sources.length === 0) exit(USAGE);
+  let table: Awaited<ReturnType<typeof generate>>;
+  try {
+    table = await generate(...sources);
+  } catch (e) {
+    exit(`metrics: cannot read the font (${e instanceof Error ? e.message : String(e)})`);
+  }
+  const { packed, fallback, widths } = table;
   // Two base-36 digits per entry hold at most 1.295 em; a wider glyph would shift every
   // later entry of the packed string.
   const wide = widths.findIndex((w) => w > 1.295);
-  if (packedOnly && wide >= 0)
-    throw new RangeError(`code point ${wide + 32} is wider than 1.295 em`);
-  // The default output is a FontMetrics value to paste into a site's code; --packed is the
-  // compact form the library's own `sans` is checked in as.
+  if (packedOnly && wide >= 0) exit(`metrics: code point ${wide + 32} is wider than 1.295 em`);
   console.log(
     packedOnly
       ? JSON.stringify({ widths: packed, fallback })

@@ -54,7 +54,7 @@ const svg = plot({
 | `description` | Text for `<desc>`, or `false`. |
 | `x`, `y` | Scale options, below. |
 | `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. |
-| `font` | `{ size, metrics }`: tick text size (default 12.5) and width table (`sans`, `mono`, or your own `{ widths, fallback }`) used to fit the y gutter. |
+| `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
 | `margin` | `{ top, right, bottom, left }` floors. |
 | `className`, `id` | Extra root class; prefix for def ids. |
 
@@ -75,7 +75,8 @@ extent, there is no `nice`, and the grid is on for y and off for x.
   date (not AM/PM) on the second line, and years before 1 print as `-000400`, `0000`.
 - **Number labels** use d3's precision with a real minus sign (−) and no −0; when they
   would be wider than 7 characters and reach 10,000, they switch to compact notation
-  (`1.5M`) with as few decimals as keep every label exact.
+  (`1.5M`) with the fewest decimals (0–3) at which every label is exact and distinct. When
+  no such form exists (ticks like `12,345,679.5`), the labels stay fixed.
 - **Explicit `ticks` arrays** must be finite numbers or valid Dates (else `RangeError`);
   values outside the domain are dropped and the rest shown in order (Plot keeps them all).
 - **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
@@ -88,7 +89,24 @@ viewBox, labels on one axis keep half a font size apart, and x labels never touc
 The first and last x labels slide inward rather than overflow. When a chart is too short
 for its labels (the plot would be under two font sizes tall), the year line goes first,
 then the x axis; with too few labels to say anything (under two), an axis shows none and
-keeps its grid. Explicit `ticks` arrays are thinned by keeping every k-th value.
+keeps its grid. Explicit `ticks` arrays are thinned by keeping every k-th value. A size
+that leaves no plot even before labels (for example a height under about 45 at the default
+font) throws a `RangeError`.
+
+**Font metrics.** Labels are measured, not rendered, so the library needs each character's
+width. `sans` (the default) is safe for Arial, Helvetica, Liberation Sans and Noto Sans;
+`mono` for monospace faces. For another tick font, generate its table and pass it:
+
+```sh
+bun scripts/metrics.ts path/to/YourFont.ttf   # prints { widths: new Float32Array([...]), fallback }
+```
+
+```ts
+import { plot } from "charts-svg";
+plot({ ..., font: { size: 12, metrics: yourTable } });
+```
+
+Several font files give the per-glyph maximum, safe for whichever the browser picks.
 
 ### `line(data, { x, y, ...style })`
 
