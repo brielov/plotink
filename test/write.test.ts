@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { escapeAttr, escapeText, num } from "../src/svg/write.ts";
-import { budget, rng } from "./oracles/random.ts";
+import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
 import { assertWellFormed, parseXml } from "./oracles/xml.ts";
 
 describe("V3 oracle rejects malformed XML", () => {
@@ -78,19 +78,23 @@ function randomString(r: () => number): string {
   return s;
 }
 
-test("escaped text and attributes round-trip through an XML parser", () => {
-  const r = rng(0xe5c);
-  const cases = budget(2_000, 200_000);
-  for (let c = 0; c < cases; c++) {
-    const s = randomString(r);
-    const [node] = parseXml(`<t a="${escapeAttr(s)}">${escapeText(s)}</t>`);
-    const want = expected(s);
-    if (node!.text !== want || node!.attributes.a !== want) {
-      throw new Error(`case ${c}: ${JSON.stringify(s)} → ${JSON.stringify(node)}`);
+test(
+  "escaped text and attributes round-trip through an XML parser",
+  () => {
+    const r = rng(0xe5c);
+    const cases = budget(2_000, 200_000);
+    for (let c = 0; c < cases; c++) {
+      const s = randomString(r);
+      const [node] = parseXml(`<t a="${escapeAttr(s)}">${escapeText(s)}</t>`);
+      const want = expected(s);
+      if (node!.text !== want || node!.attributes.a !== want) {
+        throw new Error(`case ${c}: ${JSON.stringify(s)} → ${JSON.stringify(node)}`);
+      }
     }
-  }
-  expect(true).toBe(true);
-});
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
 
 describe("num", () => {
   test("rounds to two decimals and writes -0 as 0", () => {

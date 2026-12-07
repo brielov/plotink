@@ -4,7 +4,7 @@ import { areaY, barY, line, plot } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";
 import { resolve } from "../src/plot/resolve.ts";
 import { checkDefs } from "./oracles/defs.ts";
-import { budget, rng } from "./oracles/random.ts";
+import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
 import { assertWellFormed } from "./oracles/xml.ts";
 
 const size = { width: 400, height: 200 };
@@ -18,53 +18,57 @@ function rects(svg: string): { x: number; y: number; w: number; h: number }[] {
 }
 
 describe("barY", () => {
-  test("bars property: one rect per row with a defined key and y, each at its key's band", () => {
-    const r = rng(0xba5);
-    const keys = ["a", "b", "c", "d", "e", "f"];
-    for (let c = 0; c < budget(300, 30_000); c++) {
-      const n = Math.floor(r() * 12);
-      const rows: Row[] = Array.from({ length: n }, (_, i) => ({
-        // Leading and trailing nulls, NaN, numbers in a string channel (another kind).
-        k:
-          i === 0 && r() < 0.3
-            ? null
-            : i === n - 1 && r() < 0.3
-              ? undefined
-              : r() < 0.05
-                ? 7
-                : keys[Math.floor(r() * 6)],
-        v: r() < 0.1 ? null : r() < 0.05 ? NaN : r() * 100 - 30,
-      }));
-      // An empty mark beside the data takes no part (the bars preset's shape).
-      const marks = [barY<Row>([], { x: "k", y: "v" }), barY(rows, { x: "k", y: "v" })];
-      const svg = plot({ ...size, marks });
-      const kind = rows.find((d) => d.k != null)?.k;
-      const want = rows.filter(
-        (d) => d.k != null && typeof d.k === typeof kind && Number.isFinite(d.v),
-      );
-      if (want.length === 0) {
-        expect(svg).toBe("");
-        continue;
+  test(
+    "bars property: one rect per row with a defined key and y, each at its key's band",
+    () => {
+      const r = rng(0xba5);
+      const keys = ["a", "b", "c", "d", "e", "f"];
+      for (let c = 0; c < budget(300, 30_000); c++) {
+        const n = Math.floor(r() * 12);
+        const rows: Row[] = Array.from({ length: n }, (_, i) => ({
+          // Leading and trailing nulls, NaN, numbers in a string channel (another kind).
+          k:
+            i === 0 && r() < 0.3
+              ? null
+              : i === n - 1 && r() < 0.3
+                ? undefined
+                : r() < 0.05
+                  ? 7
+                  : keys[Math.floor(r() * 6)],
+          v: r() < 0.1 ? null : r() < 0.05 ? NaN : r() * 100 - 30,
+        }));
+        // An empty mark beside the data takes no part (the bars preset's shape).
+        const marks = [barY<Row>([], { x: "k", y: "v" }), barY(rows, { x: "k", y: "v" })];
+        const svg = plot({ ...size, marks });
+        const kind = rows.find((d) => d.k != null)?.k;
+        const want = rows.filter(
+          (d) => d.k != null && typeof d.k === typeof kind && Number.isFinite(d.v),
+        );
+        if (want.length === 0) {
+          expect(svg).toBe("");
+          continue;
+        }
+        assertWellFormed(svg);
+        const got = rects(svg);
+        expect(got.length).toBe(want.length);
+        const layout = resolve({ ...size, marks })!;
+        const band = layout.x.scale;
+        // The domain holds every key of the right kind, whether or not its y is defined.
+        const domain = [
+          ...new Set(
+            rows.filter((d) => d.k != null && typeof d.k === typeof kind).map((d) => d.k as string),
+          ),
+        ].sort();
+        want.forEach((d, i) => {
+          const at = new Float64Array(1);
+          band.project(Float64Array.of(domain.indexOf(d.k as string)), at);
+          expect(got[i]!.x).toBe(Math.round(at[0]! * 100) / 100);
+          expect(got[i]!.w).toBe(band.bandwidth);
+        });
       }
-      assertWellFormed(svg);
-      const got = rects(svg);
-      expect(got.length).toBe(want.length);
-      const layout = resolve({ ...size, marks })!;
-      const band = layout.x.scale;
-      // The domain holds every key of the right kind, whether or not its y is defined.
-      const domain = [
-        ...new Set(
-          rows.filter((d) => d.k != null && typeof d.k === typeof kind).map((d) => d.k as string),
-        ),
-      ].sort();
-      want.forEach((d, i) => {
-        const at = new Float64Array(1);
-        band.project(Float64Array.of(domain.indexOf(d.k as string)), at);
-        expect(got[i]!.x).toBe(Math.round(at[0]! * 100) / 100);
-        expect(got[i]!.w).toBe(band.bandwidth);
-      });
-    }
-  });
+    },
+    LONG_TIMEOUT,
+  );
 
   test("numbers alone: y is the value, x the index; negative bars go down from 0", () => {
     const svg = plot({ ...size, marks: [barY([3, -2, 5])] });

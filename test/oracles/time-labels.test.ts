@@ -9,7 +9,7 @@ import * as d3t from "d3-time";
 import * as d3f from "d3-time-format";
 
 import { timeLabels } from "../../src/engine/time-format.ts";
-import { budget, rng } from "./random.ts";
+import { LONG_TIMEOUT, budget, rng } from "./random.ts";
 
 const DAY = 864e5;
 const SPANS = [500, 3e4, 6e5, 36e5, 864e5, 6048e5, 2592e6, 31536e6, 31536e7, 31536e8];
@@ -70,61 +70,69 @@ function plotLabels(ticks: Date[]): { name: string; lines: string[][] } {
   };
 }
 
-test(`time labels follow Plot's rule on ${budget(2000, 100_000)} generated tick sets (en-US)`, () => {
-  const r = rng(0x71e);
-  for (let c = 0; c < budget(2000, 100_000); c++) {
-    const start =
-      Date.UTC(1900 + Math.floor(r() * 200), Math.floor(r() * 12), 1 + Math.floor(r() * 28)) +
-      (r() < 0.5 ? 0 : Math.floor(r() * DAY));
-    const span = SPANS[Math.floor(r() * SPANS.length)]! * (0.3 + r() * 5);
-    const count = 1 + Math.floor(r() * 12);
-    let ticks = d3t.utcTicks(new Date(start), new Date(start + span), count);
-    if (r() < 0.2) ticks = ticks.reverse();
-    if (r() < 0.1) ticks = ticks.slice(0, 1);
-    if (ticks.length === 0) continue;
-    const where = `case ${c}: ${ticks.map((d) => d.toISOString()).join(" ")}`;
-    const want = plotLabels(ticks);
-    const ours = timeLabels(ticks.map(Number), "en-US");
-    if (want.name === "iso") {
-      if (!ours.every((l, i) => l.length === 1 && l[0] === isoOf(ticks[i]!)))
-        throw new Error(`iso fallback differs at ${where}: ${JSON.stringify(ours)}`);
-      continue;
+test(
+  `time labels follow Plot's rule on ${budget(2000, 100_000)} generated tick sets (en-US)`,
+  () => {
+    const r = rng(0x71e);
+    for (let c = 0; c < budget(2000, 100_000); c++) {
+      const start =
+        Date.UTC(1900 + Math.floor(r() * 200), Math.floor(r() * 12), 1 + Math.floor(r() * 28)) +
+        (r() < 0.5 ? 0 : Math.floor(r() * DAY));
+      const span = SPANS[Math.floor(r() * SPANS.length)]! * (0.3 + r() * 5);
+      const count = 1 + Math.floor(r() * 12);
+      let ticks = d3t.utcTicks(new Date(start), new Date(start + span), count);
+      if (r() < 0.2) ticks = ticks.reverse();
+      if (r() < 0.1) ticks = ticks.slice(0, 1);
+      if (ticks.length === 0) continue;
+      const where = `case ${c}: ${ticks.map((d) => d.toISOString()).join(" ")}`;
+      const want = plotLabels(ticks);
+      const ours = timeLabels(ticks.map(Number), "en-US");
+      if (want.name === "iso") {
+        if (!ours.every((l, i) => l.length === 1 && l[0] === isoOf(ticks[i]!)))
+          throw new Error(`iso fallback differs at ${where}: ${JSON.stringify(ours)}`);
+        continue;
+      }
+      ours.forEach((l, i) => {
+        // ICU separates AM/PM with U+202F; strftime with a space.
+        const got = l.join("|").replace(new RegExp("\\u202f", "g"), " ");
+        const exp = want.lines[i]!.join("|");
+        if (got !== exp) throw new Error(`labels differ at ${where} tick ${i}: ${got} vs ${exp}`);
+      });
     }
-    ours.forEach((l, i) => {
-      // ICU separates AM/PM with U+202F; strftime with a space.
-      const got = l.join("|").replace(new RegExp("\\u202f", "g"), " ");
-      const exp = want.lines[i]!.join("|");
-      if (got !== exp) throw new Error(`labels differ at ${where} tick ${i}: ${got} vs ${exp}`);
-    });
-  }
-  expect(true).toBe(true);
-});
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
 
-test("time labels follow Plot's step limits on explicit tick arrays near each limit", () => {
-  // Ticks aligned to a unit but not to the next larger one, with the largest gap just
-  // under, at or over Plot's limit for that unit (6 months, 3 days, 6 hours, 30 minutes).
-  const r = rng(0x5734);
-  const units: [number, number][] = [
-    [DAY, 6 * 30 * DAY],
-    [36e5, 3 * DAY],
-    [6e4, 6 * 36e5],
-    [1e3, 30 * 6e4],
-  ];
-  for (let c = 0; c < budget(2000, 100_000); c++) {
-    const [unit, limit] = units[c % units.length]!;
-    const base = Date.UTC(2000 + Math.floor(r() * 50), Math.floor(r() * 12), 2) + unit * 7;
-    const gap = limit + unit * (Math.floor(r() * 3) - 1);
-    const ticks = [new Date(base), new Date(base + unit * 3), new Date(base + unit * 3 + gap)];
-    const want = plotLabels(ticks);
-    const ours = timeLabels(ticks.map(Number), "en-US");
-    const got = ours.map((l) => l.join("|").replace(new RegExp("\\u202f", "g"), " "));
-    const exp =
-      want.name === "iso" ? ticks.map((d) => isoOf(d)) : want.lines.map((l) => l.join("|"));
-    if (got.join() !== exp.join())
-      throw new Error(`case ${c} unit ${unit} gap ${gap}: ${got.join()} vs ${exp.join()}`);
-  }
-  expect(true).toBe(true);
-});
+test(
+  "time labels follow Plot's step limits on explicit tick arrays near each limit",
+  () => {
+    // Ticks aligned to a unit but not to the next larger one, with the largest gap just
+    // under, at or over Plot's limit for that unit (6 months, 3 days, 6 hours, 30 minutes).
+    const r = rng(0x5734);
+    const units: [number, number][] = [
+      [DAY, 6 * 30 * DAY],
+      [36e5, 3 * DAY],
+      [6e4, 6 * 36e5],
+      [1e3, 30 * 6e4],
+    ];
+    for (let c = 0; c < budget(2000, 100_000); c++) {
+      const [unit, limit] = units[c % units.length]!;
+      const base = Date.UTC(2000 + Math.floor(r() * 50), Math.floor(r() * 12), 2) + unit * 7;
+      const gap = limit + unit * (Math.floor(r() * 3) - 1);
+      const ticks = [new Date(base), new Date(base + unit * 3), new Date(base + unit * 3 + gap)];
+      const want = plotLabels(ticks);
+      const ours = timeLabels(ticks.map(Number), "en-US");
+      const got = ours.map((l) => l.join("|").replace(new RegExp("\\u202f", "g"), " "));
+      const exp =
+        want.name === "iso" ? ticks.map((d) => isoOf(d)) : want.lines.map((l) => l.join("|"));
+      if (got.join() !== exp.join())
+        throw new Error(`case ${c} unit ${unit} gap ${gap}: ${got.join()} vs ${exp.join()}`);
+    }
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
 
 /** isoformat's output, from Date#toISOString with the zero parts dropped. */
 function isoOf(d: Date): string {

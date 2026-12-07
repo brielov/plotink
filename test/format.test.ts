@@ -14,20 +14,24 @@ import {
 } from "../src/engine/format.ts";
 import { ticks } from "../src/engine/linear.ts";
 import { measure, mono, sans } from "../src/engine/metrics.ts";
-import { budget, domain, rng } from "./oracles/random.ts";
+import { LONG_TIMEOUT, budget, domain, rng } from "./oracles/random.ts";
 
 describe("precisionFixed", () => {
-  test("equals d3-format's within Intl's range", () => {
-    const r = rng(0xf0);
-    for (let c = 0; c < budget(2_000, 100_000); c++) {
-      const step = Math.pow(10, Math.floor(r() * 200) - 100) * (1 + r() * 9);
-      const want = Math.min(100, d3f.precisionFixed(step));
-      if (precisionFixed(step) !== want) throw new Error(`step ${step}`);
-    }
-    expect(precisionFixed(0.1)).toBe(1);
-    expect(precisionFixed(1)).toBe(0);
-    expect(precisionFixed(250)).toBe(0);
-  });
+  test(
+    "equals d3-format's within Intl's range",
+    () => {
+      const r = rng(0xf0);
+      for (let c = 0; c < budget(2_000, 100_000); c++) {
+        const step = Math.pow(10, Math.floor(r() * 200) - 100) * (1 + r() * 9);
+        const want = Math.min(100, d3f.precisionFixed(step));
+        if (precisionFixed(step) !== want) throw new Error(`step ${step}`);
+      }
+      expect(precisionFixed(0.1)).toBe(1);
+      expect(precisionFixed(1)).toBe(0);
+      expect(precisionFixed(250)).toBe(0);
+    },
+    LONG_TIMEOUT,
+  );
   test("is clamped to [0, 100], with NaN as 0", () => {
     expect(precisionFixed(1e-300)).toBe(100);
     expect(precisionFixed(Number.NaN)).toBe(0);
@@ -37,32 +41,36 @@ describe("precisionFixed", () => {
 });
 
 describe("linearTickFormat", () => {
-  test("V6: labels ticks exactly like d3's tickFormat(count) in en-US, U+2212 included", () => {
-    const r = rng(0xfa);
-    for (let c = 0; c < budget(500, 20_000); c++) {
-      const [d0, d1] = domain(r);
-      const count = 1 + Math.floor(r() * 12);
-      if (d0 === d1) continue; // deviation: degenerate domains format at precision 0
-      // d3-format prints fixed notation for any magnitude; Intl agrees up to 1e21.
-      if (Math.abs(d0) > 1e20 || Math.abs(d1) > 1e20) continue;
-      // d3-format clamps fixed precision at 20; we clamp at Intl's 100.
-      if (precisionFixed(d3a.tickStep(d0, d1, count)) > 20) continue;
-      const ref = d3s.scaleLinear().domain([d0, d1]).tickFormat(count);
-      const ts = ticks(d0, d1, count);
-      const ours = numberLabels(ts, d0, d1, count, "en-US");
-      // D13's compact range, decided from d3's labels (not ours), is covered by goldens.
-      const d3Labels = ts.map((t) => ref(t));
-      const compact =
-        Math.max(0, ...d3Labels.map((l) => l.length)) > 7 &&
-        Math.max(0, ...ts.map(Math.abs)) >= 1e4;
-      ts.forEach((t, i) => {
-        if (compact) return; // D13's compact range is covered by goldens
-        if (ours[i] !== ref(t))
-          throw new Error(`[${d0}, ${d1}] ${count} tick ${t}: ${ours[i]} vs ${ref(t)}`);
-      });
-    }
-    expect(true).toBe(true);
-  });
+  test(
+    "V6: labels ticks exactly like d3's tickFormat(count) in en-US, U+2212 included",
+    () => {
+      const r = rng(0xfa);
+      for (let c = 0; c < budget(500, 20_000); c++) {
+        const [d0, d1] = domain(r);
+        const count = 1 + Math.floor(r() * 12);
+        if (d0 === d1) continue; // deviation: degenerate domains format at precision 0
+        // d3-format prints fixed notation for any magnitude; Intl agrees up to 1e21.
+        if (Math.abs(d0) > 1e20 || Math.abs(d1) > 1e20) continue;
+        // d3-format clamps fixed precision at 20; we clamp at Intl's 100.
+        if (precisionFixed(d3a.tickStep(d0, d1, count)) > 20) continue;
+        const ref = d3s.scaleLinear().domain([d0, d1]).tickFormat(count);
+        const ts = ticks(d0, d1, count);
+        const ours = numberLabels(ts, d0, d1, count, "en-US");
+        // D13's compact range, decided from d3's labels (not ours), is covered by goldens.
+        const d3Labels = ts.map((t) => ref(t));
+        const compact =
+          Math.max(0, ...d3Labels.map((l) => l.length)) > 7 &&
+          Math.max(0, ...ts.map(Math.abs)) >= 1e4;
+        ts.forEach((t, i) => {
+          if (compact) return; // D13's compact range is covered by goldens
+          if (ours[i] !== ref(t))
+            throw new Error(`[${d0}, ${d1}] ${count} tick ${t}: ${ours[i]} vs ${ref(t)}`);
+        });
+      }
+      expect(true).toBe(true);
+    },
+    LONG_TIMEOUT,
+  );
   test("degenerate domains format at precision 0 (deviation from d3's default of 6)", () => {
     expect(linearTickFormat(5, 5, 10, "en-US")(5)).toBe("5");
   });

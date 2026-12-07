@@ -8,7 +8,7 @@ import { defined } from "../src/engine/scale.ts";
 import { areaY, plot } from "../src/index.ts";
 import type { RenderContext } from "../src/marks/mark.ts";
 import { resolve } from "../src/plot/resolve.ts";
-import { budget, rng } from "./oracles/random.ts";
+import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
 import { assertWellFormed } from "./oracles/xml.ts";
 
 function ctx(n: number, d0: number, d1: number, log = false): RenderContext {
@@ -56,33 +56,37 @@ function d3Area(
 }
 
 describe("areaY", () => {
-  test("with y: the path is d3-shape's area down to y(0), for every curve", () => {
-    const r = rng(0xa4ea);
-    const curves = [
-      ["linear", d3.curveLinear],
-      ["monotone-x", d3.curveMonotoneX],
-      ["step-after", d3.curveStepAfter],
-    ] as const;
-    for (let c = 0; c < budget(300, 30_000); c++) {
-      const n = Math.floor(r() * 40);
-      const values = Array.from({ length: n }, () => (r() < 0.1 ? NaN : r() * 200 - 50));
-      const [d0, d1] = r() < 0.5 ? [-60, 160] : [10 + r() * 50, 200];
-      const k = ctx(n, d0, d1);
-      const zero = new Float64Array(1);
-      k.y.project(new Float64Array(1), zero);
-      const y0 = Math.min(Math.max(zero[0]!, 0), 200);
-      for (const [name, factory] of curves) {
-        const got = pathOf(areaY(values, { curve: name }).render(k));
-        // minRun 2: without two consecutive defined points the mark draws nothing.
-        const run = values.some(
-          (v, i) => i > 0 && Number.isFinite(v) && Number.isFinite(values[i - 1]),
-        );
-        const want = run ? d3Area(k, values, () => y0, factory) : "";
-        if (got !== want) throw new Error(`case ${c} ${name}: ${got} vs ${want}`);
+  test(
+    "with y: the path is d3-shape's area down to y(0), for every curve",
+    () => {
+      const r = rng(0xa4ea);
+      const curves = [
+        ["linear", d3.curveLinear],
+        ["monotone-x", d3.curveMonotoneX],
+        ["step-after", d3.curveStepAfter],
+      ] as const;
+      for (let c = 0; c < budget(300, 30_000); c++) {
+        const n = Math.floor(r() * 40);
+        const values = Array.from({ length: n }, () => (r() < 0.1 ? NaN : r() * 200 - 50));
+        const [d0, d1] = r() < 0.5 ? [-60, 160] : [10 + r() * 50, 200];
+        const k = ctx(n, d0, d1);
+        const zero = new Float64Array(1);
+        k.y.project(new Float64Array(1), zero);
+        const y0 = Math.min(Math.max(zero[0]!, 0), 200);
+        for (const [name, factory] of curves) {
+          const got = pathOf(areaY(values, { curve: name }).render(k));
+          // minRun 2: without two consecutive defined points the mark draws nothing.
+          const run = values.some(
+            (v, i) => i > 0 && Number.isFinite(v) && Number.isFinite(values[i - 1]),
+          );
+          const want = run ? d3Area(k, values, () => y0, factory) : "";
+          if (got !== want) throw new Error(`case ${c} ${name}: ${got} vs ${want}`);
+        }
       }
-    }
-    expect(true).toBe(true);
-  });
+      expect(true).toBe(true);
+    },
+    LONG_TIMEOUT,
+  );
 
   test("with y1 and y2: the area between them, missing either edge breaks it", () => {
     const rows = [

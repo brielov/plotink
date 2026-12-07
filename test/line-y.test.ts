@@ -7,7 +7,7 @@ import { linearScale } from "../src/engine/linear.ts";
 import { defined } from "../src/engine/scale.ts";
 import { lineY } from "../src/marks/line-y.ts";
 import type { RenderContext } from "../src/marks/mark.ts";
-import { budget, rng } from "./oracles/random.ts";
+import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
 import { parseXml } from "./oracles/xml.ts";
 
 function ctx(n: number, d0: number, d1: number): RenderContext {
@@ -134,35 +134,39 @@ describe("lineY", () => {
     expect(svg).toContain('stroke-width="0.004" stroke-opacity="0.125"');
   });
 
-  test("path equals d3-shape's line().defined().digits(2) on random gapped data", () => {
-    const r = rng(0x11e);
-    for (let c = 0; c < budget(500, 50_000); c++) {
-      const n = Math.floor(r() * 40);
-      const values = Array.from({ length: n }, () => {
-        const k = r();
-        return k < 0.15 ? null : k < 0.2 ? NaN : (r() - 0.5) * Math.pow(10, Math.floor(r() * 17));
-      });
-      const c0 = ctx(n, -5e7, 5e7);
-      const px = new Float64Array(n);
-      const py = new Float64Array(n);
-      c0.x.project(Float64Array.from(values.keys()), px);
-      c0.y.project(
-        Float64Array.from(values, (v) => v ?? NaN),
-        py,
-      );
-      const want =
-        d3
-          .line<number>()
-          .x((i) => px[i]!)
-          .y((i) => py[i]!)
-          .defined((i) => defined(px[i]!) && defined(py[i]!))
-          .digits(2)([...values.keys()]) ?? "";
-      const got = pathOf(lineY(values).render(c0));
-      const hasTwo = /L/.test(want);
-      if (got !== (hasTwo ? want : "")) {
-        throw new Error(`case ${c}: ${JSON.stringify(values)}\n${got}\n${want}`);
+  test(
+    "path equals d3-shape's line().defined().digits(2) on random gapped data",
+    () => {
+      const r = rng(0x11e);
+      for (let c = 0; c < budget(500, 50_000); c++) {
+        const n = Math.floor(r() * 40);
+        const values = Array.from({ length: n }, () => {
+          const k = r();
+          return k < 0.15 ? null : k < 0.2 ? NaN : (r() - 0.5) * Math.pow(10, Math.floor(r() * 17));
+        });
+        const c0 = ctx(n, -5e7, 5e7);
+        const px = new Float64Array(n);
+        const py = new Float64Array(n);
+        c0.x.project(Float64Array.from(values.keys()), px);
+        c0.y.project(
+          Float64Array.from(values, (v) => v ?? NaN),
+          py,
+        );
+        const want =
+          d3
+            .line<number>()
+            .x((i) => px[i]!)
+            .y((i) => py[i]!)
+            .defined((i) => defined(px[i]!) && defined(py[i]!))
+            .digits(2)([...values.keys()]) ?? "";
+        const got = pathOf(lineY(values).render(c0));
+        const hasTwo = /L/.test(want);
+        if (got !== (hasTwo ? want : "")) {
+          throw new Error(`case ${c}: ${JSON.stringify(values)}\n${got}\n${want}`);
+        }
       }
-    }
-    expect(true).toBe(true);
-  });
+      expect(true).toBe(true);
+    },
+    LONG_TIMEOUT,
+  );
 });

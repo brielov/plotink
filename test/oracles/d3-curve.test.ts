@@ -80,35 +80,39 @@ test(
   LONG_TIMEOUT,
 );
 
-test("I7: monotone-x control points stay within their segment's y-range (sorted x)", () => {
-  const r = rng(0x17);
-  const C = /C([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+)/g;
-  for (let c = 0; c < budget(2000, 200_000); c++) {
-    const n = 3 + Math.floor(r() * 40);
-    const x = new Float64Array(n);
-    const y = new Float64Array(n);
-    let xv = 0;
-    for (let i = 0; i < n; i++) {
-      xv += 0.5 + r() * 20;
-      x[i] = xv;
-      y[i] = r() < 0.3 ? (y[i - 1] ?? 0) : r() * 500;
+test(
+  "I7: monotone-x control points stay within their segment's y-range (sorted x)",
+  () => {
+    const r = rng(0x17);
+    const C = /C([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+)/g;
+    for (let c = 0; c < budget(2000, 200_000); c++) {
+      const n = 3 + Math.floor(r() * 40);
+      const x = new Float64Array(n);
+      const y = new Float64Array(n);
+      let xv = 0;
+      for (let i = 0; i < n; i++) {
+        xv += 0.5 + r() * 20;
+        x[i] = xv;
+        y[i] = r() < 0.3 ? (y[i - 1] ?? 0) : r() * 500;
+      }
+      // The line, and an area's top edge (the same emitter entered with line = 0).
+      const area = areaPath("monotone-x", x, y, new Float64Array(n).fill(600));
+      // n ≥ 3: the top edge is M and C segments only; its first L starts the bottom edge.
+      const d = c % 2 ? linePath("monotone-x", x, y) : area.slice(0, area.indexOf("L"));
+      let prev: [number, number] | undefined = [
+        Math.round(x[0]! * 100) / 100,
+        Math.round(y[0]! * 100) / 100,
+      ];
+      for (const m of d.matchAll(C)) {
+        const [, , y1, , y2, , y3] = m.map(Number);
+        const lo = Math.min(prev![1], y3!) - 0.011;
+        const hi = Math.max(prev![1], y3!) + 0.011;
+        if (y1! < lo || y1! > hi || y2! < lo || y2! > hi)
+          throw new Error(`case ${c}: control point leaves [${lo}, ${hi}] in ${d}`);
+        prev = [0, y3!];
+      }
     }
-    // The line, and an area's top edge (the same emitter entered with line = 0).
-    const area = areaPath("monotone-x", x, y, new Float64Array(n).fill(600));
-    // n ≥ 3: the top edge is M and C segments only; its first L starts the bottom edge.
-    const d = c % 2 ? linePath("monotone-x", x, y) : area.slice(0, area.indexOf("L"));
-    let prev: [number, number] | undefined = [
-      Math.round(x[0]! * 100) / 100,
-      Math.round(y[0]! * 100) / 100,
-    ];
-    for (const m of d.matchAll(C)) {
-      const [, , y1, , y2, , y3] = m.map(Number);
-      const lo = Math.min(prev![1], y3!) - 0.011;
-      const hi = Math.max(prev![1], y3!) + 0.011;
-      if (y1! < lo || y1! > hi || y2! < lo || y2! > hi)
-        throw new Error(`case ${c}: control point leaves [${lo}, ${hi}] in ${d}`);
-      prev = [0, y3!];
-    }
-  }
-  expect(true).toBe(true);
-});
+    expect(true).toBe(true);
+  },
+  LONG_TIMEOUT,
+);
