@@ -57,7 +57,9 @@ function summary(label: string, r: Resolved, f: Formatters): string {
     max = Math.max(max, ys[i]!);
   }
   if (first < 0) return "";
-  const x = (i: number) => f.x(xc.kind === "time" ? new Date(xc.values[i]!) : xc.values[i]!);
+  // The scale decides, as on the axis: epoch-ms numbers on a utc x are dates too.
+  const time = r.x.scale.type === "utc";
+  const x = (i: number) => f.x(time ? new Date(xc.values[i]!) : xc.values[i]!);
   const ends = xc.index
     ? `${f.y(ys[first]!)} – ${f.y(ys[last]!)}`
     : `${x(first)} (${f.y(ys[first]!)}) – ${x(last)} (${f.y(ys[last]!)})`;

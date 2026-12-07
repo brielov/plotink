@@ -197,3 +197,27 @@ describe("wording", () => {
     expect(descOf(plot({ ...opts, y: {} }))).toBe(descOf(plot(opts)));
   });
 });
+
+test("the default description writes x as its scale does: epoch ms on a utc x read as dates", () => {
+  const t0 = Date.UTC(2024, 0, 1);
+  const ms = [
+    { t: t0, v: 1 },
+    { t: t0 + 30 * 864e5, v: 2 },
+  ];
+  const utc = plot({
+    width: 720,
+    height: 260,
+    label: "L",
+    x: { type: "utc" },
+    marks: [line(ms, { x: "t", y: "v" })],
+  });
+  expect(utc).toContain("<desc>L. Jan 1, 2024 (1.000) – Jan 31, 2024 (2.000).");
+  const dates = ms.map((d) => ({ t: new Date(d.t), v: d.v }));
+  const same = plot({
+    width: 720,
+    height: 260,
+    label: "L",
+    marks: [line(dates, { x: "t", y: "v" })],
+  });
+  expect(same.match(/<desc>[^<]*/)![0]).toBe(utc.match(/<desc>[^<]*/)![0]);
+});
