@@ -664,3 +664,14 @@ test("skipping hopeless thinning rounds draws what formatting every round draws"
   }
   expect(axes).toBeGreaterThan(0);
 });
+
+test("an untyped y with a time channel drops values past the Date range (current rule; D1 is open)", () => {
+  const r = resolve({
+    width: 400,
+    height: 200,
+    marks: [lineY([0, 5, 1e16]), ruleY([new Date(0)])],
+  })!;
+  expect(Math.max(...r.y.domain)).toBeLessThan(1e16);
+  const alone = resolve({ width: 400, height: 200, marks: [lineY([0, 5, 1e16])] })!;
+  expect(Math.max(...alone.y.domain)).toBeGreaterThanOrEqual(1e16);
+});
