@@ -630,3 +630,37 @@ test("drawability finds a run that spans the projection's chunks, and only a rea
     expect(plot({ ...size, marks: [lineY(lone)] })).toBe("");
   }
 });
+
+test("skipping hopeless thinning rounds draws what formatting every round draws", async () => {
+  const { budget, rng } = await import("./oracles/random.ts");
+  const r = rng(2027);
+  // `tickFormat` returning the default label writes the same text but turns the skip off.
+  const same = (_v: unknown, _i: number, d: string) => d;
+  let axes = 0;
+  for (let c = 0; c < budget(60, 1500); c++) {
+    const n = 2 + Math.floor(r() ** 2 * 2500);
+    const step = [864e5, 3600e3, 30 * 864e5][Math.floor(r() * 3)]!;
+    const rows = Array.from({ length: n }, (_, i) => ({
+      d: new Date(Date.UTC(2000, 0, 1) + i * step),
+      i: i * 7,
+      v: 1 + (i % 7),
+    }));
+    const base = {
+      width: 120 + Math.floor(r() * 1000),
+      height: 200,
+      ...(r() < 0.4 ? { font: { size: 6 + r() * 20 } } : {}),
+    };
+    const kind = Math.floor(r() * 3);
+    const x = kind === 2 ? { ticks: rows.map((q) => q.i) } : {};
+    const marks =
+      kind === 0
+        ? [barY(rows, { x: "d", y: "v" })]
+        : kind === 1
+          ? [barY(rows, { x: "i", y: "v" })]
+          : [line(rows, { x: "i", y: "v" })];
+    const want = plot({ ...base, x: { ...x, tickFormat: same }, marks });
+    if (want.includes("chart-axis-x")) axes++;
+    expect(plot({ ...base, x, marks }), `case ${c}: n ${n}`).toBe(want);
+  }
+  expect(axes).toBeGreaterThan(0);
+});
