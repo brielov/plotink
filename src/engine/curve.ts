@@ -9,27 +9,24 @@ import { defined } from "./scale.ts";
 
 export type Curve = "linear" | "monotone-x" | "step-after";
 
-/** d3-path, writing coordinates through `num` (two decimals, as `digits(2)`). */
+/** d3-path, writing coordinates through `num` (two decimals, as `digits(2)`; `num` also guards non-finite values). */
 class Path {
   d = "";
   private open = false;
   moveTo(x: number, y: number): void {
-    this.d += `M${r(x)},${r(y)}`;
+    this.d += `M${num(x)},${num(y)}`;
     this.open = true;
   }
   lineTo(x: number, y: number): void {
-    this.d += `L${r(x)},${r(y)}`;
+    this.d += `L${num(x)},${num(y)}`;
   }
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): void {
-    this.d += `C${r(x1)},${r(y1)},${r(x2)},${r(y2)},${r(x)},${r(y)}`;
+    this.d += `C${num(x1)},${num(y1)},${num(x2)},${num(y2)},${num(x)},${num(y)}`;
   }
   closePath(): void {
     if (this.open) this.d += "Z";
   }
 }
-
-/** d3-path's `digits(2)` rounding is the writer's `num`, with its non-finite guard. */
-const r = num;
 
 /** d3-shape's curve protocol. `line` is d3's `_line`: 0/1 inside an area, NaN outside. */
 interface Emitter {
@@ -215,7 +212,7 @@ function linearPath(px: Float64Array, py: Float64Array): string {
     const x = px[i]!;
     const y = py[i]!;
     if (defined(x) && defined(y)) {
-      d += `${run === 0 ? "M" : "L"}${r(x)},${r(y)}`;
+      d += `${run === 0 ? "M" : "L"}${num(x)},${num(y)}`;
       run++;
     } else {
       if (run === 1) d += "Z";
