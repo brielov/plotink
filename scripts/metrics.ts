@@ -5,6 +5,9 @@
  *   bun scripts/metrics.ts --helvetica      Core-14 Helvetica AFM (Arial's metrics)
  *   bun scripts/metrics.ts <font-file>      any font fontkit can open
  *   bun scripts/metrics.ts a b …            the per-glyph maximum over several sources
+ *   bun scripts/metrics.ts --packed …       the packed form `sans` is checked in as
+ *
+ * The default output is a `FontMetrics` value (`font.metrics`).
  *
  * `sans` is `--helvetica /usr/share/fonts/noto/NotoSans-Regular.ttf` (M2 V8 spike:
  * Helvetica alone underestimated Noto Sans, a common system-ui, by up to 12%).
@@ -66,6 +69,10 @@ export async function generate(
     const w = cp >= 48 && cp <= 57 ? digit : (advance(cp) ?? fallback);
     widths.push(Math.round(w * 1000));
   }
+  // Two base-36 digits per entry hold at most 1295 thousandths; a wider glyph would shift
+  // every later entry of the packed string.
+  const wide = widths.findIndex((w) => w >= 36 * 36);
+  if (wide >= 0) throw new RangeError(`code point ${wide + 32} is wider than 1.295 em`);
   const packed = widths.map((w) => w.toString(36).padStart(2, "0")).join("");
   return { packed, fallback, widths: widths.map((w) => w / 1000) };
 }
@@ -73,9 +80,16 @@ export async function generate(
 if (import.meta.main) {
   const sources = process.argv.slice(2);
   if (sources.length === 0) {
-    console.error("usage: bun scripts/metrics.ts --helvetica | <font-file>");
+    console.error("usage: bun scripts/metrics.ts [--packed] (--helvetica | <font-file>)…");
     process.exit(1);
   }
-  const { packed, fallback } = await generate(...sources);
-  console.log(JSON.stringify({ widths: packed, fallback }));
+  const packedOnly = sources[0] === "--packed";
+  const { packed, fallback, widths } = await generate(...(packedOnly ? sources.slice(1) : sources));
+  // The default output is a FontMetrics value to paste into a site's code; --packed is the
+  // compact form the library's own `sans` is checked in as.
+  console.log(
+    packedOnly
+      ? JSON.stringify({ widths: packed, fallback })
+      : `{ widths: new Float32Array(${JSON.stringify(widths)}), fallback: ${fallback} }`,
+  );
 }
