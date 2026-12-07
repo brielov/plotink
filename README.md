@@ -253,7 +253,9 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
 - `multiLineChart` takes `{ data: { x, y }[], color?, label? }` series and draws one line
   and dot per series, in order. A series is drawn exactly when
   `line(s.data, { x: "x", y: "y" }).drawable` is true (two consecutive present points);
-  build your legend with the same test so it matches. Its default description lists the
+  build your legend with the same test so it matches. (One exception: when some series has
+  Date x, a number x past the Date range, ±8.64e15 ms, is missing, and a series left with
+  no two consecutive points in range is not drawn.) Its default description lists the
   drawn series' labels (or `Series n`, by input position) with their last values.
 - `bars` emphasizes the last bar and adds a zero line when a value is negative.
 - `sparkline` and `bars` stretch to their box's width and height: give the box (a table

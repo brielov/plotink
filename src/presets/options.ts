@@ -89,16 +89,21 @@ export function plotFields(o: object, shared: Fields = SHARED): Partial<PresetOp
 
 /**
  * The latest-point dot's row: the last point `line` draws, read from its own channels
- * (already coerced as the line reads them), y > 0 on log; a time x comes back as a Date, so
+ * (already coerced as the line reads them), y > 0 on log, x inside the Date range on utc; a time x comes back as a Date, so
  * the dot's channel takes the line's kind. Undefined when there is none.
  */
-export function lastPresent(line: Mark, log = false): { x: number | Date; y: number } | undefined {
+export function lastPresent(
+  line: Mark,
+  log = false,
+  utc = false,
+): { x: number | Date; y: number } | undefined {
   const { x, y } = line.channels;
   if (!x || !y || x.kind === "ordinal" || y.kind === "ordinal") return undefined;
   for (let k = y.values.length - 1; k >= 0; k--) {
     const xv = x.values[k]!;
     const yv = y.values[k]!;
     if (!Number.isFinite(xv) || !Number.isFinite(yv) || (log && yv <= 0)) continue;
+    if (utc && Math.abs(xv) > 8.64e15) continue; // missing on a utc x (the Date range)
     return { x: x.kind === "time" ? new Date(xv) : xv, y: yv };
   }
   return undefined;

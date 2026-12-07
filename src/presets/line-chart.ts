@@ -23,6 +23,19 @@ export interface LineChartOptions<T> extends PresetOptions {
   log?: boolean;
 }
 
+/** Whether `l` keeps two consecutive points (as `drawable` asks) with x in the Date range. */
+function inDateRange(l: Mark): boolean {
+  const { x, y } = l.channels;
+  if (!x || !y || x.kind === "ordinal" || y.kind === "ordinal") return false;
+  let run = 0;
+  for (let i = 0; i < x.values.length; i++) {
+    const ok = Math.abs(x.values[i]!) <= 8.64e15 && Number.isFinite(y.values[i]);
+    run = ok ? run + 1 : 0;
+    if (run >= 2) return true;
+  }
+  return false;
+}
+
 /** An area to the frame bottom, a monotone line and a glow dot on the last present point. */
 export function lineChart<T>(data: Iterable<T>, options: LineChartOptions<T>): string {
   const o = checkOptions(
@@ -87,21 +100,26 @@ export function multiLineChart(
     "height",
   ]);
   if (!Array.isArray(series)) fail("multiLineChart series must be an array");
-  const marks: Mark[] = [];
-  const lasts: [string, unknown][] = [];
+  const drawn: { l: Mark; color?: string; name: string }[] = [];
   for (let n = 0; n < series.length; n++) {
     const s: unknown = series[n];
     checkOptions(`multiLineChart series[${n}]`, s, SERIES, ["data"]);
     const { data, color, label } = s as SeriesInput;
     if (!Array.isArray(data)) fail(`multiLineChart series[${n}] data must be an array`);
     const l = line(data, { x: "x", y: "y", curve: "monotone-x", stroke: color });
-    if (!l.drawable) continue;
-    marks.push(l);
-    const last = lastPresent(l);
-    if (last) {
-      marks.push(dot([last], { x: "x", y: "y", r: 3, fill: color ?? "currentColor" }));
-      lasts.push([label ?? `Series ${n + 1}`, last.y]);
-    }
+    if (l.drawable) drawn.push({ l, color, name: label ?? `Series ${n + 1}` });
+  }
+  // A Date series makes x utc, where a number past the Date range is missing: a series with
+  // no point left there draws nothing, so it gets no dot and no place in the description.
+  const utc = drawn.some(({ l }) => l.channels.x?.kind === "time");
+  const marks: Mark[] = [];
+  const lasts: [string, unknown][] = [];
+  for (const { l, color, name } of drawn) {
+    if (utc && !inDateRange(l)) continue;
+    const last = lastPresent(l, false, utc);
+    if (!last) continue;
+    marks.push(l, dot([last], { x: "x", y: "y", r: 3, fill: color ?? "currentColor" }));
+    lasts.push([name, last.y]);
   }
   const { suffix, label, description } = o;
   return plot({

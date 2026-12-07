@@ -659,3 +659,31 @@ test("bars draws the zero rule for every value barY draws below zero", () => {
   }
   expect(bars([5, "3" as never, 4])).not.toContain("chart-zero");
 });
+
+test("multiLineChart: lines, dots and described series agree, over mixed Date and number series", () => {
+  const r = rng(77);
+  const xs = [
+    () => new Date(Date.UTC(2024, 0, 1 + Math.floor(r() * 300))),
+    () => Date.UTC(2024, 0, 1 + Math.floor(r() * 300)),
+    () => 8.64e15 + (r() < 0.5 ? 0 : 1),
+    () => -8.64e15 - 1,
+    () => 1.7e16 * r(),
+    () => r() * 100,
+    () => null,
+  ];
+  for (let c = 0; c < budget(300, 10_000); c++) {
+    const series = Array.from({ length: 1 + Math.floor(r() * 3) }, (_, s) => ({
+      label: `S${s}`,
+      data: Array.from({ length: 2 + Math.floor(r() * 5) }, (_, i) => ({
+        x: xs[Math.floor(r() * xs.length)]!(),
+        y: i,
+      })),
+    }));
+    const svg = multiLineChart(series as never, { width: 500, height: 240, label: "M" });
+    const where = `case ${c}: ${JSON.stringify(series)}`;
+    const lines = svg.match(/class="chart-line"/g)?.length ?? 0;
+    const dots = svg.match(/class="chart-dot"/g)?.length ?? 0;
+    const named = (svg.match(/<desc>[^<]*/)?.[0].match(/S\d/g) ?? []).length;
+    expect(`${where} → ${lines} ${dots} ${named}`).toBe(`${where} → ${lines} ${lines} ${lines}`);
+  }
+});
