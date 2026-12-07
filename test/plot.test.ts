@@ -1,0 +1,311 @@
+import { describe, expect, test } from "bun:test";
+
+import { measure, sans } from "../src/engine/metrics.ts";
+import { lineY, plot } from "../src/index.ts";
+import type { Mark, PlotOptions } from "../src/index.ts";
+import { resolve } from "../src/plot/resolve.ts";
+import { assertWellFormed, parseXml } from "./oracles/xml.ts";
+
+const I5 = /NaN|Infinity|∞/;
+const series = Array.from({ length: 365 }, (_, i) => 1000 + 200 * Math.sin(i / 30) + i);
+const goal: PlotOptions = { width: 720, height: 260, label: "Sell price", marks: [lineY(series)] };
+
+function check(svg: string): string {
+  assertWellFormed(svg);
+  expect(svg).not.toMatch(I5);
+  return svg;
+}
+
+async function golden(name: string, svg: string): Promise<void> {
+  const file = Bun.file(`${import.meta.dir}/fixtures/${name}.svg`);
+  if (process.env.UPDATE_GOLDEN === "1" || !(await file.exists())) {
+    await Bun.write(file, svg);
+    return;
+  }
+  expect(svg).toBe(await file.text());
+}
+
+describe("plot output", () => {
+  test("the milestone's goal chart matches its golden", async () => {
+    await golden("goal", check(plot(goal)));
+  });
+
+  test("structure follows the output contract", () => {
+    const nodes = parseXml(plot(goal));
+    const root = nodes[0]!;
+    expect(root.name).toBe("svg");
+    expect(root.attributes).toEqual({
+      viewBox: "0 0 720 260",
+      class: "chart",
+      role: "img",
+      "aria-label": "Sell price",
+    });
+    const names = nodes.slice(1).map((n) => n.attributes.class ?? n.name);
+    const firstAxis = names.indexOf("chart-axis chart-axis-y");
+    expect(names[0]).toBe("g");
+    expect(names.slice(1, firstAxis).every((n) => n === "chart-grid")).toBe(true);
+    expect(names.indexOf("chart-axis chart-axis-x")).toBeGreaterThan(firstAxis);
+    expect(names.at(-1)).toBe("chart-line");
+    expect(nodes.some((n) => n.name === "desc" || n.name === "defs")).toBe(false);
+  });
+
+  test("label, description and className are escaped; empty label is hidden", () => {
+    const hostile = 'a<b>&"c\r\n\t' + String.fromCharCode(1, 0xffff);
+    const svg = check(plot({ ...goal, label: hostile, description: hostile, className: hostile }));
+    const [root, desc] = parseXml(svg);
+    const clean = 'a<b>&"c\r\n\t' + String.fromCharCode(0xfffd, 0xfffd);
+    expect(root!.attributes["aria-label"]).toBe(clean);
+    expect(root!.attributes.class).toBe(`chart ${clean}`);
+    expect(desc).toEqual({ name: "desc", attributes: {}, text: clean });
+    for (const label of [undefined, ""]) {
+      const r = parseXml(plot({ ...goal, label }))[0]!;
+      expect(r.attributes["aria-hidden"]).toBe("true");
+      expect(r.attributes.role).toBeUndefined();
+    }
+    expect(plot({ ...goal, description: false })).not.toContain("<desc>");
+  });
+
+  test("zero rule iff the y grid is on and the domain strictly contains 0", () => {
+    expect(plot({ ...goal, marks: [lineY([-1, 2])] })).toContain('class="chart-zero"');
+    expect(plot({ ...goal, marks: [lineY([0, 2])] })).not.toContain('class="chart-zero"');
+    expect(plot({ ...goal, marks: [lineY([-1, 2])], y: { grid: false } })).not.toContain(
+      "chart-zero",
+    );
+  });
+
+  test("x grid is off by default and vertical when on", () => {
+    expect(plot(goal)).not.toMatch(/class="chart-grid" x1="[^0]/);
+    const svg = plot({ ...goal, x: { grid: true } });
+    expect(svg).toMatch(/<line class="chart-grid" x1="91.31" x2="91.31" y1="0" y2="217.5"/);
+  });
+
+  test("axis: false omits the labels and their margin", () => {
+    const r = resolve({ ...goal, x: { axis: false }, y: { axis: false } })!;
+    expect(r.margin).toEqual({ top: 16, right: 16, bottom: 0, left: 0 });
+    const svg = plot({ ...goal, x: { axis: false }, y: { axis: false } });
+    expect(svg).not.toContain("chart-axis");
+    expect(svg).toContain("chart-grid");
+  });
+
+  test("tickFormat receives value, index and default label", () => {
+    const calls: unknown[] = [];
+    const svg = plot({
+      ...goal,
+      marks: [lineY([0, 10])],
+      y: { ticks: 2, tickFormat: (v, i, d) => (calls.push([v, i, d]), `<${d}>`) },
+    });
+    expect(calls).toEqual([
+      [0, 0, "0"],
+      [5, 1, "5"],
+      [10, 2, "10"],
+    ]);
+    expect(svg).toContain(">&lt;5&gt;</text>");
+  });
+
+  test("locale and font size reach the labels", () => {
+    const svg = plot({ ...goal, locale: "es-AR", font: { size: 10 } });
+    expect(svg).toContain(">1.100</text>");
+    expect(svg).toContain('font-size="10"');
+  });
+});
+
+describe("layout", () => {
+  test("the y gutter fits the widest label", () => {
+    const r = resolve(goal)!;
+    const widest = Math.max(...r.y.labels.map((l) => measure(l, 12.5, sans)));
+    expect(r.margin.left).toBe(widest + 8);
+    expect(r.margin.bottom).toBe(12.5 + 14);
+    expect(r.innerWidth).toBe(720 - r.margin.left - 16);
+  });
+
+  test("margin values are floors", () => {
+    const r = resolve({ ...goal, margin: { left: 100, bottom: 50, top: 0, right: 0 } })!;
+    expect(r.margin).toEqual({ top: 0, right: 0, bottom: 50, left: 100 });
+  });
+
+  test("labels wider than 40% of the width are dropped, not thrown", () => {
+    const r = resolve({ width: 120, height: 200, marks: [lineY([0, 1e60])] })!;
+    expect(r.y.labels).toEqual([]);
+    expect(r.margin.left).toBe(0);
+    const kept = resolve({
+      width: 120,
+      height: 200,
+      margin: { left: 100 },
+      marks: [lineY([0, 1e9])],
+    })!;
+    expect(kept.margin.left).toBe(100);
+    expect(kept.y.labels.length).toBeGreaterThan(0);
+  });
+
+  test("ticks use Plot's hints: innerHeight / 35 and innerWidth / 80", () => {
+    const r = resolve(goal)!;
+    expect(r.y.ticks).toEqual([1000, 1100, 1200, 1300, 1400]);
+    expect(r.x.ticks[1]).toBe(50);
+  });
+});
+
+describe("degenerate data never throws", () => {
+  const cases: Record<string, (number | null)[]> = {
+    "span overflows to Infinity": [-1e308, 1e308],
+    "nice overflows": [-1.7e308, 1.7e308],
+    "tiny span": [0, 1e-300],
+    "huge labels": [0, 1e60],
+    constant: [5, 5, 5],
+    "lone points": [1, null, 2, null, 3],
+  };
+  for (const [name, values] of Object.entries(cases)) {
+    test(name, () => {
+      for (const nice of [false, true]) {
+        const svg = plot({ width: 300, height: 120, y: { nice }, marks: [lineY(values)] });
+        if (svg !== "") check(svg);
+      }
+    });
+  }
+
+  test("tick values that are not finite are dropped", () => {
+    expect(
+      resolve({ width: 300, height: 120, marks: [lineY([-1e308, 0, 1, 1e308])] })!.y.ticks,
+    ).toEqual([]);
+  });
+
+  test("a niced domain that overflows falls back to the un-niced one", () => {
+    const r = resolve({
+      width: 300,
+      height: 120,
+      y: { nice: true },
+      marks: [lineY([-1.7e308, 0, 1, 1.7e308])],
+    });
+    expect(r?.y.domain).toEqual([-1.7e308, 1.7e308]);
+  });
+});
+
+describe("I9: empty output", () => {
+  test('"" when nothing is drawable', () => {
+    for (const marks of [
+      [],
+      [lineY([])],
+      [lineY([1])],
+      [lineY([1, null, 2])],
+      [lineY([null, null])],
+    ]) {
+      expect(plot({ width: 300, height: 120, marks })).toBe("");
+    }
+    expect(
+      plot({ width: 300, height: 120, y: { domain: [0, 1e-9] }, marks: [lineY([1, 2])] }),
+    ).toBe("");
+  });
+
+  test('"" wins over the inner-size error on empty data', () => {
+    expect(plot({ width: 10, height: 10, marks: [lineY([])] })).toBe("");
+    expect(plot({ width: 10, height: 10, marks: [] })).toBe("");
+    expect(() => plot({ width: 10, height: 10, marks: [lineY([1, 2])] })).toThrow(RangeError);
+  });
+});
+
+describe("I1: determinism", () => {
+  test("A, then B with another locale and font size, then A again are byte-identical", () => {
+    const a = plot(goal);
+    plot({ ...goal, locale: "es-AR", font: { size: 9 } });
+    expect(plot(goal)).toBe(a);
+  });
+});
+
+describe("option coverage", () => {
+  const unsupported: [string, Partial<PlotOptions>][] = [
+    ["a function description", { description: () => "x" }],
+    ["x.type", { x: { type: "utc" } }],
+    ["y.type", { y: { type: "log" } }],
+    ["ticks as an array", { y: { ticks: [1, 2] } }],
+    ["stretch", { stretch: true }],
+    ["y.inset", { y: { inset: 4 } }],
+    ["x.padding", { x: { padding: 0.1 } }],
+    ["x.paddingInner", { x: { paddingInner: 0.1 } }],
+    ["x.paddingOuter", { x: { paddingOuter: 0.1 } }],
+  ];
+  for (const [name, o] of unsupported) {
+    test(`${name} throws "not supported yet"`, () => {
+      expect(() => plot({ ...goal, ...o })).toThrow(/^charts-svg: .*not supported yet$/);
+    });
+  }
+
+  const invalid: [string, Partial<PlotOptions>][] = [
+    ["width NaN", { width: NaN }],
+    ["width 0", { width: 0 }],
+    ["height -1", { height: -1 }],
+    ["font.size 0", { font: { size: 0 } }],
+    ["font.size NaN", { font: { size: NaN } }],
+    ["margin.left -1", { margin: { left: -1 } }],
+    ["margin.top NaN", { margin: { top: NaN } }],
+    ["margins leave no plot", { margin: { left: 400, right: 400 } }],
+    ["domain not finite", { y: { domain: [0, Infinity] } }],
+    ["domain of dates", { y: { domain: [new Date(0), new Date(1)] } }],
+    ["domain of three", { y: { domain: [0, 1, 2] } }],
+    ["invalid id", { id: "1abc" }],
+  ];
+  for (const [name, o] of invalid) {
+    test(`${name} is a programmer error`, () => {
+      expect(() => plot({ ...goal, ...o })).toThrow(/^charts-svg: /);
+    });
+  }
+
+  test("explicit domain, nice and zero apply", () => {
+    expect(resolve({ ...goal, y: { domain: [0, 3000] } })!.y.domain).toEqual([0, 3000]);
+    expect(resolve({ ...goal, y: { nice: true } })!.y.domain).toEqual([900, 1450]);
+    expect(resolve({ ...goal, y: { zero: true } })!.y.domain[0]).toBe(0);
+    expect(resolve({ ...goal, marks: [lineY([0, 87])], y: { nice: 2 } })!.y.domain).toEqual([
+      0, 100,
+    ]);
+    const baseline: Mark = {
+      kind: "test",
+      drawable: true,
+      minRun: 1,
+      channels: {
+        y: { scale: "y", kind: "number", values: new Float64Array([5, 9]), baseline: "zero" },
+      },
+      render: () => "",
+    };
+    expect(resolve({ ...goal, marks: [lineY(series), baseline] })!.y.domain[0]).toBe(0);
+    expect(
+      resolve({ ...goal, marks: [lineY(series), baseline], y: { zero: false } })!.y.domain[0],
+    ).toBe(5);
+    expect(resolve({ ...goal, marks: [lineY([0, 87])], y: { nice: true } })!.y.domain).toEqual([
+      0, 90,
+    ]);
+  });
+
+  test("font.metrics changes the measured gutter", () => {
+    const wide = { widths: new Float32Array(224).fill(1), fallback: 1 };
+    expect(resolve({ ...goal, font: { metrics: wide } })!.margin.left).toBe(5 * 12.5 + 8);
+  });
+});
+
+describe("defs", () => {
+  const withDef = (fill: string): Mark => ({
+    kind: "test",
+    drawable: true,
+    minRun: 1,
+    channels: {},
+    render: (ctx) => {
+      const a = ctx.def("mask", { "mask-type": "alpha" }, "<rect/>");
+      const b = ctx.def("mask", { x: 1 }, "");
+      return `<rect fill="${fill}" mask="url(#${a})" clip="${b}"/>`;
+    },
+  });
+
+  test("ids are a hash of the whole SVG, stable and prefixed", () => {
+    const one = plot({ ...goal, marks: [lineY(series), withDef("a")] });
+    check(one);
+    const ids = [...one.matchAll(/id="([^"]+)"/g)].map((m) => m[1]!);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toMatch(/^c[0-9a-z]+-0$/);
+    expect(ids[1]).toBe(ids[0]!.replace(/-0$/, "-1"));
+    expect(one).toContain(`mask="url(#${ids[0]})"`);
+    expect(one).toContain("<defs><mask");
+    expect(plot({ ...goal, marks: [lineY(series), withDef("a")] })).toBe(one);
+    const other = plot({ ...goal, marks: [lineY(series), withDef("b")] });
+    expect(other.match(/id="([^"]+)"/)![1]).not.toBe(ids[0]);
+    const custom = plot({ ...goal, id: "spark", marks: [lineY(series), withDef("a")] });
+    expect(custom).toMatch(/id="spark[0-9a-z]+-0"/);
+    expect(one).not.toContain(String.fromCharCode(0xffff));
+  });
+});
