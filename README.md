@@ -58,7 +58,8 @@ the grid is on for y and off for x.
 ### `lineY(values, style?)`
 
 A line through `(index, value)`. Values are coerced like Plot's (`Number(x)`), and
-`null`, `undefined` and `NaN` break the line. Style: `stroke`, `strokeWidth`,
+`null`, `undefined` and `NaN` break the line. As in Plot, an empty string
+becomes 0, not a gap: map `""` to `null` first if your CSV uses it for missing values. Style: `stroke`, `strokeWidth`,
 `strokeOpacity`, `strokeDasharray`, `opacity`, `className`.
 
 ## Development

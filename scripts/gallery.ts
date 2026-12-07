@@ -29,10 +29,20 @@ console.log(`gallery: ${fixtures.length} fixtures → gallery/index.html`);
 
 // `bun run gallery --serve` also serves the page on localhost (PORT, default 4517).
 if (process.argv.includes("--serve")) {
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: Number(process.env.PORT) || 4517,
-    fetch: () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }),
-  });
-  console.log(`gallery: serving on ${server.url.href}`);
+  const port = process.env.PORT === undefined ? 4517 : Number(process.env.PORT);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    console.error(`gallery: PORT must be a port number, got "${process.env.PORT}"`);
+    process.exit(1);
+  }
+  try {
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port,
+      fetch: () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }),
+    });
+    console.log(`gallery: serving on ${server.url.href}`);
+  } catch {
+    console.error(`gallery: cannot listen on port ${port} (in use?); set PORT to another one`);
+    process.exit(1);
+  }
 }

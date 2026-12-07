@@ -109,7 +109,7 @@ function validate(o: PlotOptions): void {
     if (o[k] !== undefined && typeof o[k] !== "string") fail(`${k} must be a string`);
   }
   if (!["undefined", "string", "boolean", "function"].includes(typeof o.description)) {
-    fail("description must be a string, false or a function");
+    fail("description must be a string or false");
   }
   if (!Array.isArray(o.marks)) fail("marks must be an array");
   o.marks.forEach((m, i) => {
