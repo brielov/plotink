@@ -40,7 +40,10 @@ const svg = plot({
   `standalone()`, which arrives in a later milestone.
 - When nothing can be drawn (no data, a single point, all values missing), `plot()`
   returns `""`, so you can skip the figure. Bad options throw errors starting
-  `charts-svg: `; data never throws.
+  `charts-svg: `. Bad values in your data (null, NaN, wrong types) are gaps and never
+  throw; what throws is a channel whose kind a mark cannot draw (strings or booleans on
+  `line`, `areaY`, `dot` or rules, see Scale type), since that is a bug in the call, not
+  in the data.
 - Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
   text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
   `chart-dot`, `chart-rule`, `chart-grid`, `chart-zero`, `chart-axis`, `chart-tick`,
@@ -59,7 +62,7 @@ const svg = plot({
 | `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
 | `margin` | `{ top, right, bottom, left }` floors. |
 | `stretch` | For sparklines: margins 0, no axes or grid, `preserveAspectRatio="none"` and strokes that keep their width as the chart stretches to its box. `dot` is not allowed. |
-| `className`, `id` | Extra root class; prefix for def ids. |
+| `className`, `id` | Extra root class; prefix for def ids (see Ids). |
 
 Scale options (`x`, `y`): `type` (`"linear"` or `"log"`; x also `"utc"` and `"band"`),
 `domain` (`[min, max]`, numbers or Dates; a band x takes the list of keys), `nice` (`true`
@@ -74,8 +77,11 @@ can give throws a `RangeError`, whatever the data.
   is on x, then a Date `domain`, then `"utc"` if any x channel holds Dates, else
   `"linear"`. Numbers on a utc scale are epoch milliseconds. Strings (and booleans) are
   categorical: they draw as `barY` keys; on other marks they throw "not supported yet".
-  Pass Dates, not date strings: a string channel on an explicit utc scale is an error, as
-  is a number or Date channel on a band scale, or keys of mixed kinds.
+  Pass Dates, not date strings (`new Date("2024-01-01")` when reading a CSV). Also errors:
+  a string channel on an explicit utc scale, a `line`, `areaY`, `dot` or rule on a band
+  x (with a `barY` beside it, say), and an explicit band `domain` that mixes strings,
+  numbers and Dates. In data, band keys take the kind of the first key; keys of another
+  kind are gaps.
 - **Band axes** label each key at its band's centre: strings as written, numbers in your
   locale, Dates as one-line time labels (`1 Jan`, `2`, …). Keys are sorted (numbers and
   Dates ascending, strings by code point) unless you pass a `domain` list. As in Plot every
@@ -148,23 +154,40 @@ Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y
   overlap; bars are never stacked.
 - **`dot(data, { x, y, r })`**: a circle per point, radius `r` (default 3), stroked like
   Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre in
-  `var(--chart-text)`, for a latest-point marker.
+  `var(--chart-text)`, for a latest-point marker. Define `--chart-text` on the page (your
+  background colour, usually), or the centre paints black.
 - **`ruleX(values)`, `ruleY(values)`**: lines across the plot at each value; the values
   join their scale's domain (`ruleY([0])` keeps 0 in view).
 
 ```ts
+import { areaY, dot, line, plot } from "charts-svg";
+
+// d: { date: Date; lower: number; upper: number; rate: number }[]
 // A band chart, in one call: a corridor, its midline, a value line and the latest point.
+const last = d.at(-1)!;
 plot({
   width: 720, height: 260, label: "Rate", y: { inset: 6 },
   marks: [
     areaY(d, { x: "date", y1: "lower", y2: "upper", fillOpacity: 0.1 }),
     line(d, { x: "date", y: (r) => (r.lower + r.upper) / 2, strokeDasharray: "2 4" }),
     line(d, { x: "date", y: "rate", curve: "monotone-x" }),
-    dot([d.at(-1)], { x: "date", y: "rate", glow: true, fill: "currentColor" }),
+    dot([last], { x: "date", y: "rate", glow: true, fill: "currentColor" }),
   ],
   description: (f) => `Rate ${f.y(last.rate)} on ${f.x(last.date)}.`,
 });
 ```
+
+**Sparklines.** With `stretch`, a line at the top or bottom of the data sits on the
+edge of the box and half its stroke is cut; `y: { inset: 2 }` (about the stroke width)
+keeps it whole. Bars on a log y start at the bottom of the frame, so the bar at the
+domain's minimum has no height: give `y.domain` a lower bound below your data.
+
+**Ids.** Fades and glows use `<defs>` whose ids are a hash of the chart, so two different
+charts never clash and identical ones share (it is the same def). A copy inside a
+`display: none` parent breaks that sharing: browsers paint no mask from a hidden def, so
+when the same chart renders twice and one copy may be hidden (tabs, a desktop and a mobile
+variant), give each render its own `id` (`/^[A-Za-z][\w-]*$/`), which is prefixed to the
+hash.
 
 **Description formatters.** A function `description` receives `f.x(value)` and
 `f.y(value)`: Dates as `Jan 5, 2024` (UTC, in your locale), numbers at two more decimals
