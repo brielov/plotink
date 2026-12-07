@@ -285,7 +285,8 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const yo = options.y ?? {};
   if (marks.length === 0) return undefined;
   // validate() admits only linear and utc so far.
-  const ex = extent(marks, "x", xo.type as ScaleType | undefined);
+  const xTypeOption = xo.type as ScaleType | undefined;
+  const ex = extent(marks, "x", xTypeOption);
   const ey = extent(marks, "y", yo.type as ScaleType | undefined);
   const bound = [ex, ey].filter((e) => e !== undefined);
   if (bound.some((e) => !(e.lo <= e.hi))) return undefined;
@@ -299,18 +300,15 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const xAxis = ex !== undefined && xo.axis !== false;
   const yAxis = ey !== undefined && yo.axis !== false;
   // Plot's inference: an explicit type, then a Date domain, then any time channel.
-  const xType: ScaleType =
-    (xo.type as ScaleType | undefined) ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
+  const xType: ScaleType = xTypeOption ?? (isDate(xo.domain?.[0]) || ex?.time ? "utc" : "linear");
   // Margins come from options and kinds, never from labels (layout order, step 2).
-  const top = yo.axis !== false ? Math.max(m.top ?? 16, fontSize / 2) : (m.top ?? 16);
+  // While y labels may show, top and bottom keep F/2 so the end labels stay inside.
+  const yRoom = yo.axis !== false ? fontSize / 2 : 0;
+  const top = Math.max(m.top ?? 16, yRoom);
   const bottomFor = (lines: number) =>
-    Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : yAxis ? fontSize / 2 : 0);
+    Math.max(m.bottom ?? 0, lines > 0 ? 14 + lines * fontSize : yRoom);
   // The inner-size check depends on options only, so it assumes one line of x labels.
-  const optionsBottom = Math.max(
-    m.bottom ?? 0,
-    xo.axis !== false ? 14 + fontSize : yo.axis !== false ? fontSize / 2 : 0,
-  );
-  if (height - top - optionsBottom <= 0 || width - minLeft - right <= 0) {
+  if (height - top - bottomFor(xo.axis !== false ? 1 : 0) <= 0 || width - minLeft - right <= 0) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
   const yDomain: [number, number] = ey ? domainOf(yo, "linear", ey) : [0, 1];
