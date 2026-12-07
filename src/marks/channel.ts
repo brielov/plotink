@@ -3,6 +3,7 @@
  * §Channels), with Plot's kind inference and coercion.
  */
 
+import { clip } from "../engine/utc.ts";
 import { fail } from "../errors.ts";
 import type { ChannelData } from "./mark.ts";
 
@@ -67,7 +68,7 @@ export function positionChannel<T>(
     }
     if (kind === "time") {
       const t = typeof v === "string" ? Number.NaN : toNumber(v);
-      values[i] = Math.abs(t) <= 8.64e15 ? Math.trunc(t) + 0 : Number.NaN;
+      values[i] = clip(t);
     } else values[i] = toNumber(v);
   }
   return { scale, kind: kind ?? "number", values };

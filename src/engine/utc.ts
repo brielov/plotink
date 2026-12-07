@@ -29,7 +29,8 @@ const YEAR = DAY * 365;
 
 const scratch = new Date(0);
 
-function at(t: number): Date {
+/** The module's scratch Date set to `t` (callers are synchronous, so sharing it is safe). */
+export function at(t: number): Date {
   scratch.setTime(t);
   return scratch;
 }
@@ -100,7 +101,7 @@ function countable(floori: Floor, offseti: Offset, field: (t: number) => number)
 }
 
 /** ECMAScript TimeClip, which every `Date#setTime` in d3 applies. */
-function clip(t: number): number {
+export function clip(t: number): number {
   return Math.abs(t) <= 8.64e15 ? Math.trunc(t) + 0 : Number.NaN;
 }
 
