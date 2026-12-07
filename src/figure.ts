@@ -137,9 +137,8 @@ export function standalone(svg: string, css: string = stylesheet): string {
   if (typeof svg !== "string") fail("standalone svg must be a string");
   if (typeof css !== "string") fail("standalone css must be a string");
   if (svg === "") return "";
-  if (!svg.startsWith("<svg ")) fail("standalone takes an <svg …> string");
   // The end of the root tag: the first `>` outside a quoted attribute value.
-  const tag = /^<svg(?:[^>"']|"[^"]*"|'[^']*')*>/.exec(svg);
+  const tag = /^<svg (?:[^>"']|"[^"]*"|'[^']*')*>/.exec(svg);
   if (!tag) fail("standalone takes an <svg …> string");
   const close = tag[0].length - 1;
   const selfClosing = svg[close - 1] === "/";
