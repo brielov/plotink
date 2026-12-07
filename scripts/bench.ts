@@ -2,8 +2,8 @@
  * Render-time workloads: median of repeated runs after warm-up; results go to
  * docs/perf-log.md. With `--check` (the gate, I11), a workload with a target fails when its
  * median misses the target in three consecutive attempts, and every output is checked once:
- * non-empty when drawable, and for the thinning workloads at most 4 × (⌈width⌉ + 1 + g)
- * vertices per path, g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
+ * non-empty when drawable, and for the thinning workloads at most k × (⌈width⌉ + 1 + g)
+ * vertices per path (k = 4 per line; an area writes both edges: 8 with one, 12 with two), g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
  * never fires fails.
  */
 import { areaY, barY, dot, line, lineY, plot } from "../src/index.ts";
@@ -52,6 +52,7 @@ const descending = large.map((y, i) => ({ x: large.length - i, y }));
 const constant = large.map(() => 42);
 const huge = large.map((v) => v * 1e15);
 const extreme = large.map((_, i) => 1e308 * (0.5 + 0.4 * Math.sin(i / 300)));
+const corridor = large.map((y, i) => ({ i, lo: y - 20 - 10 * Math.sin(i / 7), hi: y + 20 }));
 // Data is generated outside the timing; the timed run builds the marks and renders, as a
 // server does per request.
 const at =
@@ -69,6 +70,8 @@ interface Workload {
   target?: number;
   /** Values whose gaps bound the thinned output; set on the thinning workloads. */
   thins?: readonly number[];
+  /** Vertices per run in the bound: 4 (a line, the default), 8 or 12 (areas). */
+  perRun?: number;
   /** The chart is "": no mark has anything to draw. */
   empty?: true;
 }
@@ -146,6 +149,22 @@ const workloads: Workload[] = [
     target: 30,
   },
   {
+    name: "large area: 100k, areaY (one edge), 720×260",
+    options: at(() => [areaY(large, {})]),
+    runs: 20,
+    target: 30,
+    thins: large,
+    perRun: 8,
+  },
+  {
+    name: "large band: 100k, areaY y1/y2, 720×260",
+    options: at(() => [areaY(corridor, { x: "i", y1: "lo", y2: "hi" })]),
+    runs: 20,
+    target: 30,
+    thins: large,
+    perRun: 12,
+  },
+  {
     name: "adversarial: 100k, NaN every 2nd (no run of two)",
     options: at(() => [lineY(everySecond)]),
     runs: 20,
@@ -203,18 +222,18 @@ function gaps(values: readonly number[]): number {
 function outputProblems(w: Workload): string[] {
   const options = w.options();
   const svg = plot(options);
-  const paths = [...svg.matchAll(/class="chart-line" d="([^"]*)"/g)].map((m) => m[1]!);
+  const paths = [...svg.matchAll(/class="chart-(?:line|area)" d="([^"]*)"/g)].map((m) => m[1]!);
   if (w.empty) return svg === "" ? [] : ['expected "" (nothing drawable)'];
   const problems: string[] = [];
   if (!/<path [^>]*d="[^"]+"|<rect /.test(svg)) problems.push("nothing drawn");
   if (w.thins) {
-    const bound = 4 * (Math.ceil(options.width) + 1 + gaps(w.thins));
+    const bound = (w.perRun ?? 4) * (Math.ceil(options.width) + 1 + gaps(w.thins));
     for (const d of paths) {
       if (/[^MLZ\d.,\s-]/.test(d)) problems.push("a curved path: its vertices are not counted");
       const vertices = (d.match(/[ML]/g) ?? []).length;
       if (vertices > bound) problems.push(`${vertices} vertices > ${bound}`);
     }
-    if (paths.length === 0) problems.push("no line path");
+    if (paths.length === 0) problems.push("no line or area path");
   }
   return problems;
 }
