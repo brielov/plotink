@@ -208,11 +208,21 @@ function checkScaleOptions(axis: "x" | "y", o: ScaleOptions): void {
 
 function validate(o: PlotOptions): void {
   if (typeof o !== "object" || o === null) fail("plot options must be an object");
-  for (const k of ["label", "className", "id"] as const) {
+  for (const k of ["label", "className", "id", "locale"] as const) {
     if (o[k] !== undefined && typeof o[k] !== "string") fail(`${k} must be a string`);
   }
-  if (!["undefined", "string", "boolean", "function"].includes(typeof o.description)) {
+  if (
+    o.description !== undefined &&
+    o.description !== false &&
+    !["string", "function"].includes(typeof o.description)
+  ) {
     fail("description must be a string, false or a function");
+  }
+  for (const k of ["x", "y", "font", "margin"] as const) {
+    const v: unknown = o[k];
+    if (v !== undefined && (typeof v !== "object" || v === null || Array.isArray(v))) {
+      fail(`${k} must be an object`);
+    }
   }
   if (!Array.isArray(o.marks)) fail("marks must be an array");
   each(o.marks, (m, i) => {

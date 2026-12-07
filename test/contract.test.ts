@@ -202,3 +202,24 @@ test("sizes past what can be drawn are a RangeError, and end quickly", () => {
   // The bounds themselves still draw.
   expect(plot({ width: 1e6, height: 200, marks: [lineY([1, 2, 3])] })).toContain("<path");
 });
+
+test("plot refuses options of the wrong kind instead of ignoring them", () => {
+  const marks = [lineY([1, 5, 3, 8])];
+  const kinds: Record<string, unknown[]> = {
+    x: ["utc", 1, true, null, []],
+    y: ["log", 1, true, null, []],
+    font: [14, "sans", true, null, []],
+    margin: [20, "20", true, null, []],
+    locale: [5, true, null, ["de-DE"], {}],
+    description: [true, 1, null, {}],
+    label: [1, true, null, {}],
+  };
+  for (const [k, values] of Object.entries(kinds)) {
+    for (const v of values) {
+      expect(
+        () => plot({ width: 360, height: 200, marks, [k]: v } as never),
+        `${k}: ${String(v)}`,
+      ).toThrow(TypeError);
+    }
+  }
+});
