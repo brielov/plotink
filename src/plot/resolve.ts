@@ -166,7 +166,7 @@ function domainOf(o: ScaleOptions, e: { lo: number; hi: number; zero: boolean })
     const min = Math.min(d[0], d[1]);
     const max = Math.max(d[0], d[1]);
     if (min > 0 || max < 0) {
-      if (Math.sign(d[1] - d[0]) !== Math.sign(min)) d[1] = 0;
+      if ((Math.sign(d[1] - d[0]) || 1) !== Math.sign(min)) d[1] = 0;
       else d[0] = 0;
     }
   }

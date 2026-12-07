@@ -264,6 +264,14 @@ describe("option coverage", () => {
         .domain,
     ).toEqual([-10, 0]);
     expect(resolve({ ...goal, y: { domain: [-5, 10], zero: true } })!.y.domain).toEqual([-5, 10]);
+    // Plot's orderof(domain) || 1: a degenerate domain counts as ascending.
+    expect(resolve({ ...goal, marks: [lineY([5, 5, 5])], y: { zero: true } })!.y.domain).toEqual([
+      0, 5,
+    ]);
+    expect(resolve({ ...goal, y: { domain: [5, 5], zero: true } })!.y.domain).toEqual([0, 5]);
+    expect(resolve({ ...goal, marks: [lineY([-5, -5])], y: { zero: true } })!.y.domain).toEqual([
+      -5, 0,
+    ]);
     expect(resolve({ ...goal, marks: [lineY([0, 87])], y: { nice: 2 } })!.y.domain).toEqual([
       0, 100,
     ]);

@@ -48,7 +48,7 @@ function yDomain(
     // Plot's createScaleQ: replace the endpoint nearer zero, keeping the order.
     const [min, max] = [Math.min(...d), Math.max(...d)];
     if (min > 0 || max < 0) {
-      if (Math.sign(d[1] - d[0]) !== Math.sign(min)) d[1] = 0;
+      if ((Math.sign(d[1] - d[0]) || 1) !== Math.sign(min)) d[1] = 0;
       else d[0] = 0;
     }
   }
