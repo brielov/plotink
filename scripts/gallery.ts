@@ -26,3 +26,13 @@ ${panels}
 `;
 await Bun.write(`${import.meta.dir}/../gallery/index.html`, html);
 console.log(`gallery: ${fixtures.length} fixtures → gallery/index.html`);
+
+// `bun run gallery --serve` also serves the page on localhost, e.g. for checks on a phone.
+if (process.argv.includes("--serve")) {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 4517,
+    fetch: () => new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } }),
+  });
+  console.log(`gallery: serving on ${server.url}`);
+}
