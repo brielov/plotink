@@ -7,37 +7,7 @@ import { expect, test } from "bun:test";
 
 import { thin } from "../src/engine/thin.ts";
 import { LONG_TIMEOUT, budget, rng } from "./oracles/random.ts";
-
-const ok = (v: number) => Number.isFinite(v) && Math.abs(v) < 1e9;
-
-/** The rule, over plain arrays: the kept indices in order. */
-export function reference(px: readonly number[], ys: readonly (readonly number[])[]): number[] {
-  const kept: number[] = [];
-  const isDefined = (i: number) => ok(px[i]!) && ys.every((y) => ok(y[i]!));
-  let i = 0;
-  while (i < px.length) {
-    if (!isDefined(i)) {
-      kept.push(i);
-      while (i < px.length && !isDefined(i)) i++;
-      continue;
-    }
-    const column = Math.floor(px[i]!);
-    const run: number[] = [];
-    while (i < px.length && isDefined(i) && Math.floor(px[i]!) === column) run.push(i++);
-    const pick = new Set([run[0]!, run.at(-1)!]);
-    for (const y of ys) {
-      let lo = run[0]!;
-      let hi = run[0]!;
-      for (const k of run) {
-        if (y[k]! < y[lo]!) lo = k;
-        if (y[k]! > y[hi]!) hi = k;
-      }
-      pick.add(lo).add(hi);
-    }
-    kept.push(...[...pick].sort((a, b) => a - b));
-  }
-  return kept;
-}
+import { ok, reference } from "./oracles/thin-reference.ts";
 
 interface Series {
   px: number[];
@@ -93,11 +63,12 @@ test(
       const s = generate(r, width, edges);
       const want = reference(s.px, s.ys);
       const got = run(s);
-      const where = { toString: () => `case ${c}: ${JSON.stringify(s)}` };
-      if (got.m !== want.length) throw new Error(`kept ${got.m}, want ${want.length} at ${where}`);
+      const where = () => `case ${c}: ${JSON.stringify(s)}`;
+      if (got.m !== want.length)
+        throw new Error(`kept ${got.m}, want ${want.length} at ${where()}`);
       want.forEach((k, w) => {
         if (!same(got.px[w]!, s.px[k]!) || s.ys.some((y, j) => !same(got.ys[j]![w]!, y[k]!)))
-          throw new Error(`point ${w} is not source ${k} at ${where}`);
+          throw new Error(`point ${w} is not source ${k} at ${where()}`);
       });
       // Per run, at most 2 + 2 × edges defined points (4 for a line, 6 for two edges).
       let runLength = 0;
@@ -109,7 +80,7 @@ test(
         column = defined ? col : Number.NaN;
         // Consecutive kept points of one column can come from two runs only across a gap,
         // and a gap is kept: so a streak of one column is one run.
-        if (runLength > 2 + 2 * edges) throw new Error(`run over the bound at ${where}`);
+        if (runLength > 2 + 2 * edges) throw new Error(`run over the bound at ${where()}`);
       }
     }
   },

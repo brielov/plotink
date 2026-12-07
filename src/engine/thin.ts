@@ -95,3 +95,8 @@ export function thin(px: Float64Array, ys: readonly Float64Array[]): number {
   if (start >= 0) flush(n - 1);
   return w;
 }
+
+/** `thin` when the series has more than two points per column of `width` (D14's trigger). */
+export function thinned(px: Float64Array, ys: readonly Float64Array[], width: number): number {
+  return px.length > 2 * width ? thin(px, ys) : px.length;
+}

@@ -7,6 +7,7 @@
 import { areaPath } from "../engine/curve.ts";
 import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
+import { thinned } from "../engine/thin.ts";
 import { checkBoolean, fail } from "../errors.ts";
 import { identity, index, numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
 import type { Channel, NumberChannel } from "./channel.ts";
@@ -71,15 +72,25 @@ export function areaY<T>(data: Iterable<T>, options: AreaOptions<T>): Mark {
       const n = xs.length;
       const px = new Float64Array(n);
       const pt = new Float64Array(n);
-      const pb = new Float64Array(n);
       ctx.x.project(xs, px);
       ctx.y.project(tops, pt);
-      if (bottoms) ctx.y.project(bottoms, pb);
-      else pb.fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
-      if (!hasRun([px, pt, pb], 2, defined)) return "";
+      let pb: Float64Array;
+      let m: number;
+      if (bottoms) {
+        pb = new Float64Array(n);
+        ctx.y.project(bottoms, pb);
+        if (!hasRun([px, pt, pb], 2, defined)) return "";
+        m = thinned(px, [pt, pb], ctx.width);
+      } else {
+        // A one-edge area's bottom is a constant, always defined: it neither decides
+        // drawability nor thins, and is filled at the kept length.
+        if (!hasRun([px, pt], 2, defined)) return "";
+        m = thinned(px, [pt], ctx.width);
+        pb = new Float64Array(m).fill(baseline === "frame" ? ctx.height : zeroLine(ctx));
+      }
       const mask = options.fade ? ` mask="${fadeMask(ctx)}"` : "";
       const vector = options.stroke === undefined ? "" : nonScaling(ctx);
-      return `<path ${cls} d="${areaPath(curve, px, pt, pb)}"${paint}${mask}${vector}/>`;
+      return `<path ${cls} d="${areaPath(curve, px.subarray(0, m), pt.subarray(0, m), pb.subarray(0, m))}"${paint}${mask}${vector}/>`;
     },
   };
 }

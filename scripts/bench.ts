@@ -60,7 +60,7 @@ const workloads: [name: string, options: () => PlotOptions, runs: number][] = [
     at(() => [line(fifteenRows, { x: "date", y: "sell" })], 800, 320),
     50,
   ],
-  ["large: 100k points, 720×260 (unthinned until M4)", at(() => [lineY(large)]), 20],
+  ["large: 100k points, 720×260", at(() => [lineY(large)]), 20],
   [
     "sparkline: 30 points, 120×32, stretch (target < 0.1 ms)",
     () => ({

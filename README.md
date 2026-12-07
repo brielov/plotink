@@ -195,6 +195,15 @@ than the y ticks, or compact (`12.3M`) on a log y or in the number labels' compa
 7 characters that reach 10,000). A
 missing value prints `""`.
 
+**Large series.** `line`, `lineY` and `areaY` with more than two points per unit of width
+are thinned before they are written: within each column one unit wide, the path keeps the
+first and last point and every edge's lowest and highest, so peaks, dips and gaps survive
+and the SVG grows with the chart's width, not the data (a 50,000-point walk at 720 wide writes
+about 2,500 vertices). The line looks the same; a dense, noisy area fill renders slightly
+more solid, because its hairline tips become whole vertices. Thinning follows x order:
+unsorted x is drawn as given, so sort your data if x is not already ordered. Points closer
+than a unit apart but separated by gaps are all kept.
+
 ## Development
 
 ```sh

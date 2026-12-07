@@ -6,6 +6,7 @@
 import { linePath } from "../engine/curve.ts";
 import type { Curve } from "../engine/curve.ts";
 import { defined } from "../engine/scale.ts";
+import { thinned } from "../engine/thin.ts";
 import { fail } from "../errors.ts";
 import { escapeAttr } from "../svg/write.ts";
 import { numberChannel, numericValues, positionChannel, rows } from "./channel.ts";
@@ -43,8 +44,10 @@ export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options
       ctx.x.project(xs, px);
       ctx.y.project(y.values, py);
       if (!hasRun([px, py], 2, defined)) return "";
+      // Past 2 points per column, thin to O(width + gaps) (D14, I8).
+      const m = thinned(px, [py], ctx.width);
       return (
-        `<path ${cls} d="${linePath(curve, px, py)}" fill="none" stroke="${stroke}" ` +
+        `<path ${cls} d="${linePath(curve, px.subarray(0, m), py.subarray(0, m))}" fill="none" stroke="${stroke}" ` +
         `stroke-width="${width}"${extra} stroke-linejoin="round" stroke-linecap="round"${nonScaling(ctx)}/>`
       );
     },

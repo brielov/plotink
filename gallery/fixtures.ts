@@ -286,5 +286,65 @@ function marks(): [string, () => string][] {
         });
       },
     ],
+    [
+      "large series: 50,000-point walk, thinned, 720×260",
+      () => plot({ width: 720, height: 260, label: "Walk", marks: [lineY(walk(50_000, 0))] }),
+    ],
+    [
+      "large series: 20,000 points with gaps",
+      () => plot({ width: 720, height: 260, label: "Gappy", marks: [lineY(walk(20_000, 0.002))] }),
+    ],
+    [
+      "large series: descending x, 30,000 points",
+      () => {
+        const v = walk(30_000, 0);
+        const rows = v.map((y, i) => ({ x: v.length - i, y }));
+        return plot({
+          width: 720,
+          height: 260,
+          label: "Descending",
+          marks: [line(rows, { x: "x", y: "y" })],
+        });
+      },
+    ],
+    [
+      "large series: band (y1, y2), 30,000 points",
+      () => {
+        const v = walk(30_000, 0);
+        const rows = v.map((y, i) => ({ i, lo: y! - 4 - 3 * Math.sin(i / 700), hi: y! + 4 }));
+        return plot({
+          width: 720,
+          height: 260,
+          label: "Band",
+          marks: [
+            areaY(rows, { x: "i", y1: "lo", y2: "hi", fillOpacity: 0.4, curve: "monotone-x" }),
+          ],
+        });
+      },
+    ],
+    [
+      "large series: stretch, 100,000 points, 600×120",
+      () =>
+        plot({
+          width: 600,
+          height: 120,
+          stretch: true,
+          label: "Stretch",
+          marks: [lineY(walk(100_000, 0))],
+        }),
+    ],
   ];
+}
+
+/** A deterministic random walk (mulberry32); `gaps` is the share of nulls. */
+function walk(n: number, gaps: number): (number | null)[] {
+  let seed = 0x2f6b;
+  const next = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+  let v = 0;
+  return Array.from({ length: n }, () => (next() < gaps ? null : (v += next() - 0.5)));
 }
