@@ -6,6 +6,7 @@
 
 import { dateFormat } from "./format.ts";
 import {
+  at,
   DAY,
   HOUR,
   MINUTE,
@@ -22,11 +23,10 @@ import type { Interval } from "./utc.ts";
 const MONTH = DAY * 30;
 
 /** One tick label: line 1, and line 2 when it is shown. */
-export type TimeLabel = readonly [string] | readonly [string, string];
+type TimeLabel = readonly [string] | readonly [string, string];
 
 type Part = (t: number, locale: string) => string;
 
-const D = new Date(0);
 const pad = (v: number, width: number) => String(v).padStart(width, "0");
 const intl =
   (options: Intl.DateTimeFormatOptions): Part =>
@@ -40,14 +40,14 @@ const hour = intl({ hour: "numeric" });
 const hourMinute = intl({ hour: "numeric", minute: "2-digit" });
 const monthDay = intl({ month: "short", day: "numeric" });
 // Intl does not zero-pad a lone second or minute, so these are assembled here.
-const seconds: Part = (t) => (D.setTime(t), `:${pad(D.getUTCSeconds(), 2)}`);
-const millis: Part = (t) => (D.setTime(t), `.${pad(D.getUTCMilliseconds(), 3)}`);
-const minuteSeconds: Part = (t) => (
-  D.setTime(t),
-  `:${pad(D.getUTCMinutes(), 2)}:${pad(D.getUTCSeconds(), 2)}`
-);
+const seconds: Part = (t) => `:${pad(at(t).getUTCSeconds(), 2)}`;
+const millis: Part = (t) => `.${pad(at(t).getUTCMilliseconds(), 3)}`;
+const minuteSeconds: Part = (t) => {
+  const d = at(t);
+  return `:${pad(d.getUTCMinutes(), 2)}:${pad(d.getUTCSeconds(), 2)}`;
+};
 
-/** Plot's `utcFormatIntervals`: name, interval, largest tick step it may label, formats. */
+/** Plot's `utcFormatIntervals`: interval, largest tick step it may label, formats. */
 const FORMATS: readonly (readonly [Interval, number, Part, Part | undefined])[] = [
   [utcYear, Infinity, year, undefined],
   [utcMonth, Infinity, month, year],
@@ -65,12 +65,12 @@ function isoYear(y: number): string {
 }
 
 /** Intl's `year: "numeric"` drops the era (year 0 prints 1), so early axes use isoformat's. */
-const signedYear: Part = (t) => (D.setTime(t), isoYear(D.getUTCFullYear()));
+const signedYear: Part = (t) => isoYear(at(t).getUTCFullYear());
 const YEAR_ONE = new Date(0).setUTCFullYear(1, 0, 1);
 
 /** isoformat's `format`, which Plot's `formatDefault` uses when no interval fits. */
 function iso(t: number): string {
-  D.setTime(t);
+  const D = at(t);
   const y = D.getUTCFullYear();
   const h = D.getUTCHours();
   const m = D.getUTCMinutes();
