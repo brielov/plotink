@@ -4,7 +4,7 @@
  * then it is the measured size rounded up to the next 64 B (D-M4-5), so the gate stops
  * any growth, and the perf log records why.
  */
-// M4: 14,510 B after thinning; behaviour-preserving work could not reach 12,288 (perf log).
+// Ratcheted per D-M4-5: see the perf log, "M4 size decision".
 const CEILING = 14_528;
 
 const result = await Bun.build({
