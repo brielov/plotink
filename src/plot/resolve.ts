@@ -564,8 +564,18 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     let count = countOf(o, hint);
     const all = tickValues(o, type, d, count, bk);
     let ticks = all;
+    // String and number band keys label alone, and every round keeps a subset of `all`:
+    // format them once, not per round. Time keys label against their neighbours, and a
+    // tickFormat gets the round's index, so those format per round.
+    const once =
+      bk && bk.kind !== "time" && !o.tickFormat
+        ? labelsFor(o, type, d, all, count, locale, lines, bk)
+        : undefined;
+    const at = once && new Map(all.map((t, i) => [t, once[i]!]));
     for (let round = 0; ; round++) {
-      const labels = labelsFor(o, type, d, ticks, count, locale, lines, bk);
+      const labels = at
+        ? ticks.map((t) => at.get(t)!)
+        : labelsFor(o, type, d, ticks, count, locale, lines, bk);
       // Never a single label: under two, the axis shows none (degrade rule).
       if (ok(ticks, labels)) return { ticks, labels: shown(labels) < 2 ? [] : labels };
       if (round === 20 || ticks.length <= 2) return { ticks, labels: [] };
