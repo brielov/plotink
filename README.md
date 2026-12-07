@@ -40,7 +40,8 @@ const svg = plot({
   `xmlns`, `width` or `height`. A standalone `.svg` file or `image/svg+xml` response needs
   `standalone()` (below).
 - When nothing can be drawn (no data, a single point, all values missing), `plot()`
-  returns `""`, so you can skip the figure. Bad options throw errors starting
+  returns `""`, so you can skip the figure. So does data whose extent spans more than
+  ~1.8e308 (the span overflows; d3 would draw NaN ticks). Bad options throw errors starting
   `charts-svg: `. Bad values in your data (null, NaN, wrong types) are gaps and never
   throw; what throws is a channel whose kind a mark cannot draw (a string or boolean x on
   `line`, `areaY`, `dot` or rules, see Scale type; y values are read as numbers), since that is a bug in the call, not
