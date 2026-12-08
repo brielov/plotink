@@ -392,7 +392,7 @@ describe("errors name the preset", () => {
     [
       "options",
       () => lineChart(data, null as never),
-      /^charts-svg: lineChart options must be an object$/,
+      /^plotink: lineChart options must be an object$/,
     ],
     [
       "width",
@@ -514,24 +514,24 @@ describe("errors name the preset", () => {
     cases.push([
       `multi ${field}`,
       () => multiLineChart([], m as never),
-      new RegExp(`^charts-svg: multiLineChart ${field} must be`),
+      new RegExp(`^plotink: multiLineChart ${field} must be`),
     ]);
     if (field === "font") continue;
     cases.push([
       `sparkline ${field}`,
       () => sparkline([1], { [field]: v } as never),
-      new RegExp(`^charts-svg: sparkline ${field} must be`),
+      new RegExp(`^plotink: sparkline ${field} must be`),
     ]);
     cases.push([
       `bars ${field}`,
       () => bars([1], { [field]: v } as never),
-      new RegExp(`^charts-svg: bars ${field} must be`),
+      new RegExp(`^plotink: bars ${field} must be`),
     ]);
   }
   cases.push([
     "bars color",
     () => bars([1], { color: 1 as never }),
-    /^charts-svg: bars color must be a string$/,
+    /^plotink: bars color must be a string$/,
   ]);
   for (const [field, call, message] of cases)
     test(field, () => {
@@ -589,7 +589,7 @@ test("bars: one bar per value, the last emphasized at the right end; gaps do not
 });
 
 test("barY refuses null options with the library's error", () => {
-  expect(() => barY([1], null as never)).toThrow("charts-svg: barY options must be an object");
+  expect(() => barY([1], null as never)).toThrow("plotink: barY options must be an object");
 });
 
 describe("the latest-point dot reads x as the line does", () => {

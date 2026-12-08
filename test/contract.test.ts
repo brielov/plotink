@@ -1,6 +1,6 @@
 /**
  * The error contract (architecture §Errors): whatever a caller passes as options, plot and
- * the marks return a string or throw a `charts-svg: ` TypeError or RangeError, never a raw
+ * the marks return a string or throw a `plotink: ` TypeError or RangeError, never a raw
  * engine error or an internal one. Hostile values per option: wrong types, nullish, NaN,
  * ±Infinity, huge finite numbers and sparse arrays (whose holes `forEach` would skip).
  */
@@ -72,7 +72,7 @@ function holds(what: string, f: () => unknown): void {
   } catch (e) {
     const ok =
       (e instanceof TypeError || e instanceof RangeError) &&
-      e.message.startsWith("charts-svg: ") &&
+      e.message.startsWith("plotink: ") &&
       !e.message.includes("internal error");
     if (!ok) broken.push(`${what}: ${(e as Error).constructor.name} ${(e as Error).message}`);
     return;
@@ -195,7 +195,7 @@ test("font.metrics: a sparse or short width table is refused", () => {
   expect(1 in widths && !(16 in widths) && widths.length === sans.widths.length).toBe(true);
   expect(() =>
     plot({ width: 360, height: 240, font: { metrics: { widths, fallback: 0.6 } as never }, marks }),
-  ).toThrow("charts-svg: font.metrics");
+  ).toThrow("plotink: font.metrics");
 });
 
 test("sizes past what can be drawn are a RangeError, and end quickly", () => {
@@ -310,7 +310,7 @@ test("a huge width table is refused without copying it", () => {
       font: { metrics: { widths, fallback: 0.6 } as never },
       marks: [lineY([1, 2])],
     }),
-  ).toThrow("charts-svg: font.metrics");
+  ).toThrow("plotink: font.metrics");
   expect(performance.now() - t).toBeLessThan(100);
 });
 

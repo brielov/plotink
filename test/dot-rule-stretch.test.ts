@@ -64,12 +64,12 @@ describe("dot", () => {
     expect(() => dot([1], { r: -1 })).toThrow(RangeError);
     expect(() => dot([1], { r: Infinity })).toThrow(RangeError);
     expect(() => dot([1], { r: "3" as never })).toThrow(RangeError);
-    expect(() => dot([1], null as never)).toThrow("charts-svg: dot options must be an object");
+    expect(() => dot([1], null as never)).toThrow("plotink: dot options must be an object");
     expect(dot([{ x: null, y: 1 }], { x: "x", y: "y" }).drawable).toBe(false);
     expect(() =>
       plot({ ...size, marks: [dot([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })] }),
     ).toThrow(
-      "charts-svg: an ordinal x on dot is not supported yet (pass numbers or Dates, not strings)",
+      "plotink: an ordinal x on dot is not supported yet (pass numbers or Dates, not strings)",
     );
   });
 });
@@ -100,15 +100,15 @@ describe("rules", () => {
     );
     expect(plot({ ...size, marks: [ruleY([null, NaN])] })).toBe("");
     expect(() => plot({ ...size, marks: [ruleX(["a"])] })).toThrow(
-      "charts-svg: an ordinal x on ruleX is not supported yet (pass numbers or Dates, not strings)",
+      "plotink: an ordinal x on ruleX is not supported yet (pass numbers or Dates, not strings)",
     );
-    expect(() => ruleX(3 as never)).toThrow("charts-svg: ruleX values must be iterable");
+    expect(() => ruleX(3 as never)).toThrow("plotink: ruleX values must be iterable");
     expect(() => ruleY([1], { strokeWidth: NaN })).toThrow(RangeError);
     expect(() => ruleY([1], { fill: "red" } as never)).toThrow(
-      "charts-svg: fill on ruleY is not supported yet",
+      "plotink: fill on ruleY is not supported yet",
     );
     expect(() => lineY([1], { fillOpacity: 1 } as never)).toThrow(
-      "charts-svg: fillOpacity on lineY is not supported yet",
+      "plotink: fillOpacity on lineY is not supported yet",
     );
   });
 });
@@ -163,12 +163,12 @@ describe("stretch", () => {
     expect(r.margin).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
     expect(r.x.grid).toBe(false);
     expect(() => plot(spark([lineY([1, 2]), dot([1, 2], {})]))).toThrow(
-      "charts-svg: dot cannot be used in a stretch plot",
+      "plotink: dot cannot be used in a stretch plot",
     );
     // Options decide it, not data: an empty or undefined dot throws too.
     for (const d of [[], [null]]) {
       expect(() => plot(spark([dot(d, {})]))).toThrow(
-        "charts-svg: dot cannot be used in a stretch plot",
+        "plotink: dot cannot be used in a stretch plot",
       );
     }
   });

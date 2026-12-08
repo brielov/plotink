@@ -296,14 +296,14 @@ describe("log scale", () => {
 
   test("errors: a domain bound ≤ 0, zero, and a time channel", () => {
     expect(() => log({ y: { type: "log", domain: [0, 10] } })).toThrow(
-      "charts-svg: y.domain of a log scale must be numbers > 0",
+      "plotink: y.domain of a log scale must be numbers > 0",
     );
     expect(() => log({ y: { type: "log", domain: [-10, -1] } })).toThrow(RangeError);
     expect(() =>
       log({ x: { type: "log", domain: [new Date(1), new Date(2)] }, y: { type: "log" } }),
     ).toThrow(TypeError);
     expect(() => log({ y: { type: "log", zero: true } })).toThrow(
-      "charts-svg: y.zero cannot apply to a log scale",
+      "plotink: y.zero cannot apply to a log scale",
     );
     const dates = [
       { t: new Date(0), v: 1 },
@@ -316,7 +316,7 @@ describe("log scale", () => {
         marks: [line(dates, { x: "t", y: "v" })],
         x: { type: "log" },
       }),
-    ).toThrow("charts-svg: a time channel cannot use the log x scale");
+    ).toThrow("plotink: a time channel cannot use the log x scale");
   });
 });
 
@@ -327,7 +327,7 @@ describe("option coverage", () => {
   ];
   for (const [name, o] of unsupported) {
     test(`${name} throws "not supported yet"`, () => {
-      expect(() => plot({ ...goal, ...o })).toThrow(/^charts-svg: .*not supported yet$/);
+      expect(() => plot({ ...goal, ...o })).toThrow(/^plotink: .*not supported yet$/);
     });
   }
 
@@ -354,12 +354,12 @@ describe("option coverage", () => {
   ];
   for (const [name, o] of invalid) {
     test(`${name} is a programmer error`, () => {
-      expect(() => plot({ ...goal, ...o })).toThrow(/^charts-svg: /);
+      expect(() => plot({ ...goal, ...o })).toThrow(/^plotink: /);
     });
   }
 
   test("missing options are a programmer error", () => {
-    expect(() => plot(undefined as never)).toThrow(/^charts-svg: plot options must be an object$/);
+    expect(() => plot(undefined as never)).toThrow(/^plotink: plot options must be an object$/);
   });
 
   test("bad numbers are RangeErrors; wrong kinds are TypeErrors", () => {
@@ -493,16 +493,16 @@ describe("axes off (CP6 review)", () => {
 test("boolean options and tickFormat are checked (M3 acceptance F1, R1)", () => {
   const at = (o: object) => () =>
     plot({ width: 300, height: 150, marks: [lineY([1, 2, 3])], ...o } as never);
-  const msg = (name: string) => `charts-svg: ${name} must be a boolean`;
+  const msg = (name: string) => `plotink: ${name} must be a boolean`;
   expect(at({ stretch: "yes" })).toThrow(msg("stretch"));
   expect(at({ y: { grid: "no" } })).toThrow(msg("y.grid"));
   expect(at({ x: { axis: 0 } })).toThrow(msg("x.axis"));
   expect(at({ y: { zero: "true" } })).toThrow(msg("y.zero"));
   expect(at({ y: { nice: "yes" } })).toThrow(msg("y.nice"));
-  expect(at({ y: { tickFormat: "%d" } })).toThrow("charts-svg: y.tickFormat must be a function");
+  expect(at({ y: { tickFormat: "%d" } })).toThrow("plotink: y.tickFormat must be a function");
   // Checked even when the axis is off: options never depend on what draws.
   expect(at({ x: { axis: false, tickFormat: 3 } })).toThrow(
-    "charts-svg: x.tickFormat must be a function",
+    "plotink: x.tickFormat must be a function",
   );
   expect(() => areaY([1, 2], { fade: "yes" } as never)).toThrow(msg("fade"));
   expect(() => dot([1, 2], { glow: 1 } as never)).toThrow(msg("glow"));

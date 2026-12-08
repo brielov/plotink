@@ -1,23 +1,20 @@
-# charts-svg
+# plotink
 
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
 d3-canonical engine, CSS-only theming, zero runtime dependencies.
 
-> Status: early development (milestone 5 of 6). `plot` with `line`, `lineY`, `areaY`,
-> `barY`, `dot`, `ruleX` and `ruleY`; linear, UTC time, log and band scales; large series
-> thinned to the chart's width; presets (`lineChart`, `multiLineChart`, `sparkline`,
-> `bars`); `responsive`, `stylesheet` and `standalone`. The API below is what works today.
-
-Not published to npm. Once tagged, install from GitHub pinned to a tag:
+Not published to npm. Install it directly from GitHub and pin to a tag:
 
 ```sh
-bun add github:brielov/charts-svg#<tag>
+bun add github:brielov/plotink#v0.1.0
 ```
+
+> Requires Bun 1.4.0 or newer. The package ships TypeScript source.
 
 ## Usage
 
 ```ts
-import { line, lineY, plot } from "charts-svg";
+import { line, lineY, plot } from "plotink";
 
 const history = [{ date: new Date("2024-01-01T00:00Z"), sell: 1012 } /* … */];
 const prices = plot({
@@ -42,7 +39,7 @@ const svg = plot({
 - When nothing can be drawn (no data, a single point, all values missing), `plot()`
   returns `""`, so you can skip the figure. So does data whose extent spans more than
   ~1.8e308 (the span overflows; d3 would draw NaN ticks). Bad options throw errors starting
-  `charts-svg: `. Bad values in your data (null, NaN, wrong types) are gaps and never
+  `plotink: `. Bad values in your data (null, NaN, wrong types) are gaps and never
   throw; what throws is a channel whose kind a mark cannot draw (a string or boolean x on
   `line`, `areaY`, `dot` or rules, see Scale type; y values are read as numbers), since that is a bug in the call, not
   in the data.
@@ -131,7 +128,7 @@ bun scripts/metrics.ts path/to/YourFont.ttf   # prints { widths: new Float32Arra
 ```
 
 ```ts
-import { plot } from "charts-svg";
+import { plot } from "plotink";
 plot({ ..., font: { size: 12, metrics: yourTable } });
 ```
 
@@ -165,7 +162,7 @@ Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y
   join their scale's domain (`ruleY([0])` keeps 0 in view).
 
 ```ts
-import { areaY, dot, line, plot } from "charts-svg";
+import { areaY, dot, line, plot } from "plotink";
 
 // d: { date: Date; lower: number; upper: number; rate: number }[]
 // A band chart, in one call: a corridor, its midline, a value line and the latest point.
@@ -226,7 +223,7 @@ Each preset is one `plot()` call (shown in `docs/architecture.md`, §Chart kinds
 returns one SVG, or `""` when nothing can be drawn.
 
 ```ts
-import { bars, lineChart, multiLineChart, sparkline } from "charts-svg";
+import { bars, lineChart, multiLineChart, sparkline } from "plotink";
 
 lineChart(history, { width: 720, height: 260, label: "Sell price", x: "date", y: "sell" });
 multiLineChart(
@@ -268,7 +265,7 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
 ## Responsive
 
 ```ts
-import { lineChart, responsive } from "charts-svg";
+import { lineChart, responsive } from "plotink";
 
 const opts = { label: "Sell price", x: "date", y: "sell" } as const;
 const html = responsive((size) => lineChart(history, { ...opts, ...size }));
@@ -318,7 +315,7 @@ specificity, so yours win. Leave `--chart-color` unset to colour charts per row 
 ## Standalone
 
 ```ts
-import { lineChart, standalone } from "charts-svg";
+import { lineChart, standalone } from "plotink";
 
 const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
 // Serve as image/svg+xml, or save as .svg and use in <img src>.
@@ -337,7 +334,7 @@ colours, pass your own `css`.
 bun run gate            # typecheck, lint, tests, size ceiling, bench --check (speed targets, vertex bounds)
 bun run gallery         # writes gallery/index.html, scheme.html, embed.svg (--serve to serve them; PORT=…)
 bun run bench           # render-time workloads
-CHARTS_SVG_LONG=1 bun test   # oracle tests at their long budgets
+PLOTINK_LONG=1 bun test #  oracle tests at their long budgets
 ```
 
 Design: `docs/architecture.md`. License: MIT.

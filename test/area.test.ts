@@ -139,17 +139,15 @@ describe("areaY", () => {
   });
 
   test("errors", () => {
-    expect(() => areaY([1], { y1: (d) => d })).toThrow(
-      "charts-svg: areaY needs both y1 and y2, or y",
-    );
+    expect(() => areaY([1], { y1: (d) => d })).toThrow("plotink: areaY needs both y1 and y2, or y");
     expect(() => areaY([1], { y: (d) => d, y1: (d) => d, y2: (d) => d })).toThrow(
-      "charts-svg: areaY takes y, or y1 and y2, not both",
+      "plotink: areaY takes y, or y1 and y2, not both",
     );
     expect(() => areaY([1], { fillOpacity: NaN })).toThrow(RangeError);
     expect(() => areaY([1], { baseline: "top" as never })).toThrow(
-      'charts-svg: baseline must be "zero" or "frame"',
+      'plotink: baseline must be "zero" or "frame"',
     );
-    expect(() => areaY([1], { curve: "basis" as never })).toThrow("charts-svg: curve must be");
+    expect(() => areaY([1], { curve: "basis" as never })).toThrow("plotink: curve must be");
     expect(() =>
       plot({
         width: 300,
@@ -157,9 +155,9 @@ describe("areaY", () => {
         marks: [areaY([{ k: "a", v: 1 }], { x: "k" as never, y: "v" })],
       }),
     ).toThrow(
-      "charts-svg: an ordinal x on areaY is not supported yet (pass numbers or Dates, not strings)",
+      "plotink: an ordinal x on areaY is not supported yet (pass numbers or Dates, not strings)",
     );
-    expect(() => areaY(5 as never, {})).toThrow("charts-svg: areaY data must be iterable");
+    expect(() => areaY(5 as never, {})).toThrow("plotink: areaY data must be iterable");
   });
 });
 
@@ -190,6 +188,6 @@ describe("areaY in plot", () => {
 
 test("areaY without options names the fix", () => {
   expect(() => areaY([1, 2, 3], undefined as never)).toThrow(
-    /^charts-svg: areaY options must be an object \(\{\} for the defaults\)$/,
+    /^plotink: areaY options must be an object \(\{\} for the defaults\)$/,
   );
 });

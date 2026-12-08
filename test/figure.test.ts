@@ -147,13 +147,13 @@ describe("standalone", () => {
   });
 
   test("errors", () => {
-    expect(() => standalone(1 as never)).toThrow(/^charts-svg: standalone svg must be a string$/);
+    expect(() => standalone(1 as never)).toThrow(/^plotink: standalone svg must be a string$/);
     expect(() => standalone(svg, null as never)).toThrow(
-      /^charts-svg: standalone css must be a string$/,
+      /^plotink: standalone css must be a string$/,
     );
     expect(() => standalone("<div></div>")).toThrow(TypeError);
     expect(() => standalone('<svgx viewBox="0 0 1 1"></svgx>')).toThrow(
-      /^charts-svg: standalone takes an <svg …> string$/,
+      /^plotink: standalone takes an <svg …> string$/,
     );
     expect(() => standalone('<svg class="chart"></svg>')).toThrow(/viewBox/);
     expect(() => standalone('<svg viewBox="0 0 1 1"')).toThrow(TypeError);
@@ -209,14 +209,14 @@ describe("responsive", () => {
     expect(responsive(() => "")).toBe("");
     let calls = 0;
     expect(() => responsive(() => (calls++ === 0 ? stub({ width: 1, height: 1 }) : ""))).toThrow(
-      /^charts-svg: responsive renders disagree on drawability/,
+      /^plotink: responsive renders disagree on drawability/,
     );
   });
 
   test("errors: types are TypeError, D21 values RangeError", () => {
     expect(() => responsive(1 as never)).toThrow(TypeError);
     expect(() => responsive(() => 1 as never)).toThrow(
-      /^charts-svg: responsive render must return a string$/,
+      /^plotink: responsive render must return a string$/,
     );
     expect(() => responsive(stub, {} as never)).toThrow(TypeError);
     expect(() => responsive(stub, [null as never])).toThrow(TypeError);
@@ -228,10 +228,10 @@ describe("responsive", () => {
       { width: 560, height: 280 },
     ];
     holeAtEnd.length = 3;
-    expect(() => responsive(stub, holeAtEnd)).toThrow(/^charts-svg: responsive sizes\[2\]/);
+    expect(() => responsive(stub, holeAtEnd)).toThrow(/^plotink: responsive sizes\[2\]/);
     // oxlint-disable-next-line no-sparse-arrays
     expect(() => responsive(stub, [, { width: 100, height: 100 }] as Size[])).toThrow(
-      /^charts-svg: responsive sizes\[0\]/,
+      /^plotink: responsive sizes\[0\]/,
     );
     expect(() => responsive(stub, [{ width: 0, height: 2 }])).toThrow(RangeError);
     expect(() => responsive(stub, [{ width: Infinity, height: 2 }])).toThrow(RangeError);

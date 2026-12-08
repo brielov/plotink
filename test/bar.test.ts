@@ -319,7 +319,7 @@ describe("D19 and errors", () => {
         ...size,
         marks: [barY(rows, { x: "k", y: "v" }), line([{ x: 1, v: 1 }], { x: "x", y: "v" })],
       }),
-    ).toThrow("charts-svg: a number channel cannot use the band x scale");
+    ).toThrow("plotink: a number channel cannot use the band x scale");
     expect(() =>
       plot({ ...size, marks: [line([{ x: 1, v: 1 }], { x: "x", y: "v" })], x: { type: "band" } }),
     ).toThrow(TypeError);
@@ -331,13 +331,13 @@ describe("D19 and errors", () => {
           areaY([{ t: new Date(0), v: 1 }], { x: "t", y: "v" }),
         ],
       }),
-    ).toThrow("charts-svg: a time channel cannot use the band x scale");
+    ).toThrow("plotink: a time channel cannot use the band x scale");
   });
 
   test("an ordinal x on a continuous scale, any ordinal y, mixed key kinds", () => {
     expect(() =>
       plot({ ...size, marks: [barY(rows, { x: "k", y: "v" })], x: { type: "linear" } }),
-    ).toThrow("charts-svg: an ordinal channel cannot use the linear x scale");
+    ).toThrow("plotink: an ordinal channel cannot use the linear x scale");
     const ordinalY: Mark = {
       kind: "t",
       drawable: true,
@@ -354,14 +354,14 @@ describe("D19 and errors", () => {
       render: () => "",
     };
     expect(() => plot({ ...size, marks: [ordinalY] })).toThrow(
-      "charts-svg: an ordinal channel cannot use the y scale",
+      "plotink: an ordinal channel cannot use the y scale",
     );
     expect(() =>
       plot({
         ...size,
         marks: [barY(rows, { x: "k", y: "v" }), barY([{ k: 1, v: 1 }], { x: "k", y: "v" })],
       }),
-    ).toThrow("charts-svg: band keys must not mix strings, numbers and Dates");
+    ).toThrow("plotink: band keys must not mix strings, numbers and Dates");
   });
 
   test("a channel with no defined value takes no part in kind checks", () => {
@@ -394,7 +394,7 @@ describe("D19 and errors", () => {
       { k: 1, v: 1 },
       { k: 2, v: 2 },
     ];
-    const mixed = "charts-svg: band keys must not mix strings, numbers and Dates";
+    const mixed = "plotink: band keys must not mix strings, numbers and Dates";
     const at = (domain: unknown[], data: unknown[] = nums) =>
       plot({
         ...size,
@@ -427,7 +427,7 @@ describe("D19 and errors", () => {
         marks: [line([{ x: 1, v: 1 }], { x: "x", y: "v" })],
         x: { domain: ["a", "b"] },
       }),
-    ).toThrow("charts-svg: x.domain must be a pair");
-    expect(() => barY(3 as never)).toThrow("charts-svg: barY data must be iterable");
+    ).toThrow("plotink: x.domain must be a pair");
+    expect(() => barY(3 as never)).toThrow("plotink: barY data must be iterable");
   });
 });

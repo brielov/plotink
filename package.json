@@ -1,23 +1,27 @@
 {
-  "name": "charts-svg",
-  "version": "0.0.0",
-  "description": "Server-side SVG charts for TypeScript: Observable Plot's model, a d3-canonical engine, zero dependencies.",
+  "name": "plotink",
+  "version": "0.1.0",
+  "description": "Server-side SVG charts for Bun and TypeScript: Observable Plot's marks model on a d3-canonical engine, CSS-only theming, zero dependencies.",
   "keywords": [
     "bun",
     "chart",
     "charts",
     "d3",
+    "data-visualization",
     "plot",
     "server-side",
-    "svg"
+    "ssr",
+    "svg",
+    "typescript",
+    "visualization"
   ],
-  "homepage": "https://github.com/brielov/charts-svg#readme",
-  "bugs": "https://github.com/brielov/charts-svg/issues",
+  "homepage": "https://github.com/brielov/plotink#readme",
+  "bugs": "https://github.com/brielov/plotink/issues",
   "license": "MIT",
-  "author": "Gabriel Vaquer",
+  "author": "Gabriel Vaquer <brielov@icloud.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/brielov/charts-svg.git"
+    "url": "git+https://github.com/brielov/plotink.git"
   },
   "files": [
     "src",

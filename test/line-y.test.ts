@@ -101,15 +101,15 @@ describe("lineY", () => {
 
   test("rejects values that are not iterable", () => {
     for (const bad of [undefined, null, 5, {}]) {
-      expect(() => lineY(bad as never)).toThrow(/^charts-svg: lineY values must be iterable$/);
+      expect(() => lineY(bad as never)).toThrow(/^plotink: lineY values must be iterable$/);
     }
   });
 
   test("rejects invalid options", () => {
     expect(() => lineY([1, 2], { strokeWidth: NaN })).toThrow(RangeError);
-    expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("charts-svg: opacity");
+    expect(() => lineY([1, 2], { opacity: Infinity })).toThrow("plotink: opacity");
     expect(() => lineY([1, 2], { curve: "basis" as never })).toThrow(
-      'charts-svg: curve must be "linear", "monotone-x" or "step-after"',
+      'plotink: curve must be "linear", "monotone-x" or "step-after"',
     );
     expect(() => lineY([1, 2], { fill: "red" } as never)).toThrow("not supported yet");
   });

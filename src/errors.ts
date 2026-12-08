@@ -1,4 +1,4 @@
-/** Programmer errors: every error a caller can cause is built here, prefixed `charts-svg: `. */
+/** Programmer errors: every error a caller can cause is built here, prefixed `plotink: `. */
 
 /** The largest size-like option (px): width, height, font size, dot radius. */
 export const MAX_SIZE = 1e6;
@@ -8,7 +8,7 @@ export const MAX_TICKS = 1e4;
 
 /** A wrong kind or shape of option. */
 export function fail(message: string): never {
-  throw new TypeError(`charts-svg: ${message}`);
+  throw new TypeError(`plotink: ${message}`);
 }
 
 /** An option or kind the library does not draw (D-M1-3: never draw a wrong chart quietly). */
@@ -18,7 +18,7 @@ export function unsupported(option: string): never {
 
 /** A number out of range: non-finite, or outside its bounds. */
 export function badNumber(message: string): never {
-  throw new RangeError(`charts-svg: ${message}`);
+  throw new RangeError(`plotink: ${message}`);
 }
 
 /** Throws unless `v` is undefined or a finite number: TypeError for a non-number. */

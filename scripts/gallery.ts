@@ -80,7 +80,7 @@ const fixturePanels = fixtures
   .join("\n");
 
 const index = page(
-  "charts-svg gallery",
+  "plotink gallery",
   scoped,
   `<p>Styled only by <code>stylesheet</code>; dark panels use its dark tokens. <a href="scheme.html">Unmodified stylesheet under the browser's colour scheme</a>.</p>
 ${scenarioPanels}
@@ -88,7 +88,7 @@ ${scenarioPanels}
 ${fixturePanels}`,
 );
 const scheme = page(
-  "charts-svg: stylesheet under the browser's colour scheme",
+  "plotink: stylesheet under the browser's colour scheme",
   `${stylesheet}:root{${SERIES_LIGHT}}` +
     "@media (prefers-color-scheme: dark){body{background:#121212;color:#e6edf3}" +
     `:root{${SERIES_DARK}}}`,

@@ -207,7 +207,7 @@ function makeCase(r: () => number): { options: PlotOptions; liveness: boolean } 
       resolve(options);
       break;
     } catch (e) {
-      const axis = /charts-svg: ([xy])\.inset/.exec(String(e))?.[1] as "x" | "y" | undefined;
+      const axis = /plotink: ([xy])\.inset/.exec(String(e))?.[1] as "x" | "y" | undefined;
       if (axis === undefined) break; // the main loop owns every other error
       // Independently of resolve: the plan's least extents. A rejection below them is a bug.
       const top = Math.max(margin?.top ?? 16, yAxisOff ? 0 : font / 2);

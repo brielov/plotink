@@ -134,7 +134,7 @@ describe("line", () => {
       { k: "b", v: 2 },
     ];
     expect(() => plot({ ...base, marks: [line(s, { x: "k", y: "v" })] })).toThrow(
-      /^charts-svg: an ordinal x on line is not supported yet \(pass numbers or Dates, not strings\)$/,
+      /^plotink: an ordinal x on line is not supported yet \(pass numbers or Dates, not strings\)$/,
     );
     const b = [{ k: true, v: 1 }];
     expect(() => plot({ ...base, marks: [line(b, { x: "k", y: "v" })] })).toThrow(
@@ -150,11 +150,11 @@ describe("line", () => {
     }
   });
 
-  test("bad data and options throw charts-svg errors", () => {
+  test("bad data and options throw plotink errors", () => {
     expect(() => line(5 as never, { x: "a", y: "b" })).toThrow(
-      /^charts-svg: line data must be iterable$/,
+      /^plotink: line data must be iterable$/,
     );
-    expect(() => line([], null as never)).toThrow(/^charts-svg: line options must be an object$/);
+    expect(() => line([], null as never)).toThrow(/^plotink: line options must be an object$/);
     expect(() => line([{}] as { b: number }[], { x: 5 as never, y: "b" })).toThrow(
       /must be a field name or a function/,
     );
@@ -280,7 +280,7 @@ describe("acceptance fixes (M2)", () => {
     for (const metrics of bad)
       expect(() =>
         plot({ ...base, font: { metrics: metrics as never }, marks: [lineY([1, 2])] }),
-      ).toThrow(/^charts-svg: font\.metrics/);
+      ).toThrow(/^plotink: font\.metrics/);
     const ok = { widths: new Float32Array(224).fill(0.5), fallback: 0.5 };
     expect(plot({ ...base, font: { metrics: ok }, marks: [lineY([1, 2])] })).toContain("<svg");
   });

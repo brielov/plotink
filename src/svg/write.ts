@@ -57,8 +57,7 @@ export function escapeAttr(value: string): string {
  */
 export function num(v: number): string {
   const n = Math.round(v * 100);
-  if (!Number.isFinite(n))
-    throw new Error(`charts-svg: internal error, non-finite coordinate ${v}`);
+  if (!Number.isFinite(n)) throw new Error(`plotink: internal error, non-finite coordinate ${v}`);
   // Integer hundredths format faster than a fractional double (perf log, M3 guard): write
   // the whole part and up to two decimals as String(n / 100) would. Below 1e15 hundredths a
   // decimal has at most 15 significant digits, so it round-trips and String agrees; past

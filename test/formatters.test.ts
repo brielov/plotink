@@ -79,7 +79,7 @@ describe("function description", () => {
       "<desc>42</desc>",
     );
     expect(() => plot({ ...size, marks: [lineY([1, 2])], description: 3 as never })).toThrow(
-      "charts-svg: description must be a string, false or a function",
+      "plotink: description must be a string, false or a function",
     );
   });
 

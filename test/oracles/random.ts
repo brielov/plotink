@@ -12,9 +12,9 @@ export function rng(seed: number): () => number {
   };
 }
 
-/** Number of cases for an oracle: the short budget, or the long one under CHARTS_SVG_LONG. */
+/** Number of cases for an oracle: the short budget, or the long one under PLOTINK_LONG. */
 export function budget(short: number, long: number): number {
-  return process.env.CHARTS_SVG_LONG === "1" ? long : short;
+  return process.env.PLOTINK_LONG === "1" ? long : short;
 }
 
 /** A value spread over magnitudes 1e-300..1e308, with sign, or a few special shapes. */
