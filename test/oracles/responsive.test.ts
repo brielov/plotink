@@ -1,23 +1,18 @@
 /**
- * V4 for `responsive` (architecture §Verification, M5 plan): parses the emitted figure
- * markup and the CSS actually emitted (`stylesheet` and the scoped `<style>`, no entity
- * decoding), matches selectors against the wrapper's real children, and computes each
- * render's `display` and `max-width` from the cascade (specificity, then source order)
- * under every `@container` condition. Exactly one render shows at a display scale of
- * 0.8–1.25 (the smallest below its threshold; the last capped by `max-width`); with the
- * scoped style removed, without container queries, or (default sizes) without
- * `stylesheet`, every render shows.
+ * Parse the actual wrapper and its embedded layout rules. Check the active size, scale,
+ * width cap and single-chart fallback independently of the implementation.
  */
 import { expect, test } from "bun:test";
 
 import { SaxesParser } from "saxes";
 
-import { responsive, stylesheet } from "../../gallery/figure.ts";
+import { responsive } from "../../src/index.ts";
 import type { Size } from "../../src/index.ts";
 import { LONG_TIMEOUT, budget, rng } from "./random.ts";
 
 interface Element {
   name: string;
+  hidden: boolean;
   classes: string[];
   children: Element[];
   text: string;
@@ -25,7 +20,7 @@ interface Element {
 
 function parseMarkup(html: string): Element {
   const parser = new SaxesParser();
-  const root: Element = { name: "#root", classes: [], children: [], text: "" };
+  const root: Element = { name: "#root", hidden: false, classes: [], children: [], text: "" };
   const stack = [root];
   let failure: Error | undefined;
   parser.on("error", (e) => {
@@ -35,6 +30,7 @@ function parseMarkup(html: string): Element {
     const cls = tag.attributes["class"];
     const el: Element = {
       name: tag.name,
+      hidden: "hidden" in tag.attributes,
       classes: typeof cls === "string" ? cls.split(/\s+/).filter(Boolean) : [],
       children: [],
       text: "",
@@ -150,7 +146,6 @@ function holds(query: string, c: number): boolean {
 }
 
 interface Options {
-  stylesheet: boolean;
   scoped: boolean;
   containerQueries: boolean;
 }
@@ -159,7 +154,6 @@ interface Options {
 function evaluate(html: string, c: number, o: Options): [boolean, number][] {
   const wrapper = parseMarkup(html);
   const css: Rule[] = [];
-  if (o.stylesheet) parseCss(stylesheet, css);
   const style = wrapper.children.find((e) => e.name === "style");
   if (o.scoped && style) parseCss(style.text, css);
   const renders = wrapper.children.filter((e) => e.classes.includes("chart-size"));
@@ -174,7 +168,7 @@ function evaluate(html: string, c: number, o: Options): [boolean, number][] {
     }
   }
   return renders.map((el) => {
-    let display: [number, number, string] = [-1, -1, "block"];
+    let display: [number, number, string] = [-1, -1, el.hidden ? "none" : "block"];
     let maxWidth: [number, number, number] = [-1, -1, Infinity];
     for (const r of css) {
       if (r.media !== undefined) continue; // only prefers-color-scheme: no layout
@@ -184,7 +178,8 @@ function evaluate(html: string, c: number, o: Options): [boolean, number][] {
       for (const s of r.selectors.split(",")) {
         const sel = parseSelector(s.trim());
         if (!sel) {
-          if (s.includes("chart-size")) throw new Error(`unsupported selector ${s}`);
+          if (s.includes("chart-size") && !s.endsWith(">svg"))
+            throw new Error(`unsupported selector ${s}`);
           continue;
         }
         if (!selectorMatches(sel, el, wrapper, wrapper)) continue;
@@ -214,8 +209,8 @@ function widthsFor(sizes: readonly Size[], r: () => number): number[] {
   return out.filter((c) => c > 0);
 }
 
-function checkFigure(sizes: readonly Size[], html: string, r: () => number, custom: boolean) {
-  const all = { stylesheet: true, scoped: true, containerQueries: true };
+function checkFigure(sizes: readonly Size[], html: string, r: () => number) {
+  const all = { scoped: true, containerQueries: true };
   for (const c of widthsFor(sizes, r)) {
     const shown = evaluate(html, c, all);
     const visible = shown.flatMap(([on], k) => (on ? [k] : []));
@@ -227,48 +222,40 @@ function checkFigure(sizes: readonly Size[], html: string, r: () => number, cust
       if (!(scale >= 0.8 - 1e-9 && scale <= 1.25 + 1e-9))
         throw new Error(`render ${k} at scale ${scale} (${where})`);
     } else if (k !== 0) throw new Error(`below the first threshold, render ${k} shows (${where})`);
-    // Fallbacks: every render shows.
-    const fallbacks: Options[] = [{ ...all, containerQueries: false }];
-    if (custom) fallbacks.push({ ...all, scoped: false });
-    else fallbacks.push({ ...all, stylesheet: false });
-    for (const o of fallbacks)
-      if (!evaluate(html, c, o).every(([on]) => on))
-        throw new Error(`a fallback hides a render (${where}, ${JSON.stringify(o)})`);
-  }
-  if (custom) {
-    // Custom sizes work without `stylesheet`: the scoped style carries its container.
-    const c = sizes.at(-1)!.width;
-    const shown = evaluate(html, c, { stylesheet: false, scoped: true, containerQueries: true });
-    expect(shown.filter(([on]) => on).length).toBe(1);
+    for (const o of [
+      { ...all, containerQueries: false },
+      { ...all, scoped: false },
+    ]) {
+      if (!evaluate(html, c, o).every(([on], i) => on === (i === 0)))
+        throw new Error(`expected only the smallest render (${where}, ${JSON.stringify(o)})`);
+    }
   }
 }
 
 test("V4: the default sizes show one render at 0.8–1.25 at every width", () => {
   const html = responsive(stub);
   expect(html).toContain("chart-responsive-default");
-  expect(html).not.toContain("<style>");
+  expect(html).toContain("<style>");
   const sizes = [
     { width: 360, height: 240 },
     { width: 560, height: 280 },
     { width: 800, height: 320 },
   ];
-  checkFigure(sizes, html, rng(0x4a), false);
+  checkFigure(sizes, html, rng(0x4a));
   // Exact thresholds of the defaults: 448 and 640 px.
+  expect(evaluate(html, 448, { scoped: true, containerQueries: true }).map(([on]) => on)).toEqual([
+    false,
+    true,
+    false,
+  ]);
   expect(
-    evaluate(html, 448, { stylesheet: true, scoped: true, containerQueries: true }).map(
-      ([on]) => on,
-    ),
-  ).toEqual([false, true, false]);
-  expect(
-    evaluate(html, 447.99, { stylesheet: true, scoped: true, containerQueries: true }).map(
-      ([on]) => on,
-    ),
+    evaluate(html, 447.99, { scoped: true, containerQueries: true }).map(([on]) => on),
   ).toEqual([true, false, false]);
-  expect(
-    evaluate(html, 640, { stylesheet: true, scoped: true, containerQueries: true }).map(
-      ([on]) => on,
-    ),
-  ).toEqual([false, false, true]);
+  expect(evaluate(html, 640, { scoped: true, containerQueries: true }).map(([on]) => on)).toEqual([
+    false,
+    false,
+    true,
+  ]);
 });
 
 test(
@@ -286,7 +273,7 @@ test(
         // A ratio of exactly 1.5625 (the D21 limit) can round up: step back below it.
         while (w / prev > 1.5625) w -= w * 2 ** -52;
       }
-      checkFigure(sizes, responsive(stub, sizes), r, true);
+      checkFigure(sizes, responsive(stub, sizes), r);
     }
   },
   LONG_TIMEOUT,

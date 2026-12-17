@@ -1,8 +1,16 @@
 /** Gallery scenarios 1, 2, 4 and 5 and the R3 pair, each in light and dark panels. */
 
-import { bars, line, lineChart, multiLineChart, sparkline, standalone } from "../src/index.ts";
+import {
+  bars,
+  line,
+  lineChart,
+  multiLineChart,
+  responsive,
+  sparkline,
+  standalone,
+} from "../src/index.ts";
 import type { SeriesInput } from "../src/index.ts";
-import { responsive, stylesheet } from "./figure.ts";
+import { stylesheet } from "./figure.ts";
 
 /** A deterministic walk (mulberry32), as the large-series fixtures use. */
 function walk(n: number, seed: number, start = 1000): number[] {
@@ -24,7 +32,7 @@ const history = walk(365, 7).map((sell, i) => ({ date: day(i), sell }));
 
 /**
  * Scenario 1: a responsive detail chart. `id` keeps each copy's def ids its own (README
- * "Ids", architecture R3): a copy's hidden renders must not own the masks another uses.
+ * "Ids"): a copy's hidden renders must not own the masks another uses.
  */
 const detail = (id?: string) =>
   responsive((size) =>
@@ -94,32 +102,29 @@ export interface Section {
 export function sections(): Section[] {
   return [
     {
-      title: "Scenario 1: detail page, responsive, at frames 320–1200 px and in a grid cell",
+      title: "Responsive chart in fixed widths and a grid cell",
       html: (p) => framed("d", detail, p),
       stack: true,
     },
     {
-      title: "R3: the same responsive chart in a main column and a sidebar, each with its own id",
+      title: "One chart in two containers with independent SVG ids",
       html: (p) =>
         `<div class="pair-r3"><main>${detail(`rm${p}`)}</main><aside>${detail(`ra${p}`)}</aside></div>`,
     },
     {
-      title:
-        "R3 hazard, for comparison: two copies without ids (the 320 px copy comes first, so the 600 px copy's glow and fade masks sit in its hidden render)",
+      title: "Why ids matter when repeated charts use glow or fade masks",
       html: () =>
         `<div class="frame" style="width:320px">${detail()}</div><div class="frame" style="width:600px">${detail()}</div>`,
       stack: true,
     },
     {
-      title:
-        "Scenario 2: comparison, page tokens, a short series left out, at frames and in a grid cell",
+      title: "Multiple series with colours from the page and a matching legend",
       html: (p) => framed("c", comparison, p),
       stack: true,
     },
-    { title: "Scenario 4: list rows (stretch, coloured by CSS color)", html: () => rows() },
+    { title: "Sparklines and bars in table cells", html: () => rows() },
     {
-      title:
-        "Scenario 5: standalone .svg as a bare <img> (its own stylesheet and size, no page CSS)",
+      title: "Standalone SVG with a theme supplied by the caller",
       html: () => '<img src="embed.svg" alt="Embedded chart">',
     },
   ];

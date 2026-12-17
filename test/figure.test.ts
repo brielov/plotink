@@ -6,9 +6,9 @@ import { describe, expect, test } from "bun:test";
 
 import { SaxesParser } from "saxes";
 
-import { responsive, stylesheet } from "../gallery/figure.ts";
+import { stylesheet } from "../gallery/figure.ts";
 import * as api from "../src/index.ts";
-import { dot, line, plot, standalone } from "../src/index.ts";
+import { dot, line, plot, responsive, responsiveCSS, standalone } from "../src/index.ts";
 import type { Size } from "../src/index.ts";
 import { checkDefs } from "./oracles/defs.ts";
 import { assertWellFormed } from "./oracles/xml.ts";
@@ -32,7 +32,7 @@ function tokens(block: string): Record<string, string> {
   );
 }
 
-describe("stylesheet", () => {
+describe("gallery theme", () => {
   const dark = /@media \(prefers-color-scheme: dark\)\{(.*)\}$/.exec(stylesheet)?.[1] ?? "";
   const light = stylesheet.slice(0, stylesheet.indexOf("@media (prefers-color-scheme"));
   const rootBlock = (css: string) => /:where\(:root\)\{([^}]*)\}/.exec(css)?.[1] ?? "";
@@ -112,8 +112,7 @@ describe("stylesheet", () => {
   });
 });
 
-test("the public API leaves page layout and themes to the caller", () => {
-  expect("responsive" in api).toBe(false);
+test("the public API leaves the theme to the caller", () => {
   expect("stylesheet" in api).toBe(false);
 });
 
@@ -197,8 +196,46 @@ describe("responsive", () => {
       [800, 320],
     ]);
     expect(out).toBe(
-      `<div class="chart-responsive chart-responsive-default"><div class="chart-size">${stub({ width: 360, height: 240 })}</div><div class="chart-size">${stub({ width: 560, height: 280 })}</div><div class="chart-size">${stub({ width: 800, height: 320 })}</div></div>`,
+      `<div class="chart-responsive chart-responsive-default"><style>${responsiveCSS()}</style><div class="chart-size">${stub({ width: 360, height: 240 })}</div><div class="chart-size" hidden="">${stub({ width: 560, height: 280 })}</div><div class="chart-size" hidden="">${stub({ width: 800, height: 320 })}</div></div>`,
     );
+  });
+
+  test("the inline block matches the CSP input and contains only layout rules", () => {
+    for (const sizes of [
+      undefined,
+      [
+        { width: 300, height: 200 },
+        { width: 450, height: 220 },
+      ],
+    ]) {
+      const css = responsiveCSS(sizes);
+      for (const render of [stub, () => '<svg aria-label="Some data"/>']) {
+        const html = responsive(render, sizes);
+        expect(html.match(/<style>/g)).toHaveLength(1);
+        expect(html).toContain(`<style>${css}</style>`);
+      }
+      expect(css).toContain("container-type:inline-size");
+      expect(css).toContain(">.chart-size>svg{display:block;width:100%;height:auto}");
+      expect(css).toContain("@container");
+      expect(css).not.toMatch(
+        /color|background|fill|stroke|opacity|font|var\(|--chart|@media|<|url\(/i,
+      );
+    }
+    expect(() => responsiveCSS([])).toThrow(RangeError);
+    expect(() => responsiveCSS([{ width: NaN, height: 1 }])).toThrow(RangeError);
+  });
+
+  test("custom sizes are fixed before the render callback runs", () => {
+    const sizes = [
+      { width: 300, height: 160 },
+      { width: 450, height: 200 },
+    ];
+    const expected = responsive(stub, sizes);
+    const html = responsive((size) => {
+      sizes[1]!.width = 500;
+      return stub(size);
+    }, sizes);
+    expect(html).toBe(expected);
   });
 
   test("sizes equal to the defaults use the default class; others a scoped, hashed class", () => {
@@ -214,7 +251,7 @@ describe("responsive", () => {
     ];
     const a = responsive(stub, custom);
     expect(a).toMatch(
-      /^<div class="chart-responsive chart-r[0-9a-z]+"><style>\.chart-r[0-9a-z]+\{container-type:inline-size\}/,
+      /^<div class="chart-responsive chart-r[0-9a-z]+"><style>\.chart-r[0-9a-z]+\{container-type:inline-size/,
     );
     expect(responsive(stub, custom)).toBe(a);
     expect(responsive(stub, [custom[0]!, { width: 450, height: 221 }])).not.toBe(a);
@@ -306,7 +343,10 @@ describe("responsive", () => {
       // Def checks: on standalone output, and on each render of a figure (checkDefs reads
       // the first <defs> only).
       checkDefs(standalone(chart({ width: 300, height: 200 })));
-      for (const r of responsive(chart).split('<div class="chart-size">').slice(1)) checkDefs(r);
+      for (const r of responsive(chart)
+        .split(/<div class="chart-size"[^>]*>/)
+        .slice(1))
+        checkDefs(r);
     }
   });
 });

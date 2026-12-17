@@ -6,7 +6,7 @@ export { barY } from "./marks/bar.ts";
 export { dot } from "./marks/dot.ts";
 export { ruleX, ruleY } from "./marks/rule.ts";
 export { sans, mono } from "./engine/metrics.ts";
-export { standalone } from "./figure.ts";
+export { responsive, responsiveCSS, standalone } from "./figure.ts";
 export { lineChart, multiLineChart } from "./presets/line-chart.ts";
 export { sparkline, bars } from "./presets/spark.ts";
 
