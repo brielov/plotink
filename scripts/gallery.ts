@@ -1,5 +1,5 @@
 /**
- * Writes the gallery (M5 V7), styled only by the shipped `stylesheet`:
+ * Build the gallery using its own theme and Plotink’s responsive layout.
  * - gallery/index.html: the scenarios and every fixture, each in a light and a dark panel.
  *   Dark panels use the stylesheet's own dark tokens, rewritten from its
  *   `prefers-color-scheme` block to a `.dark` scope, so no browser setting is assumed.
@@ -7,9 +7,10 @@
  *   browser's (or an emulated) colour scheme.
  * - gallery/embed.svg: scenario 5's standalone file.
  */
+
+import { stylesheet } from "../gallery/figure.ts";
 import { fixtures } from "../gallery/fixtures.ts";
 import { embed, sections } from "../gallery/scenarios.ts";
-import { stylesheet } from "../src/index.ts";
 
 // The stylesheet's dark block, `@media (prefers-color-scheme: dark){:where(:root){…}…}`, is
 // its last rule; the gallery replaces it with the same tokens on `.dark`.
@@ -82,13 +83,13 @@ const fixturePanels = fixtures
 const index = page(
   "plotink gallery",
   scoped,
-  `<p>Styled only by <code>stylesheet</code>; dark panels use its dark tokens. <a href="scheme.html">Unmodified stylesheet under the browser's colour scheme</a>.</p>
+  `<p>The gallery supplies the colours and fonts. Plotink handles sizing. <a href="scheme.html">Use your browser’s colour scheme</a>.</p>
 ${scenarioPanels}
 <h1>Fixtures</h1>
 ${fixturePanels}`,
 );
 const scheme = page(
-  "plotink: stylesheet under the browser's colour scheme",
+  "Plotink gallery in your browser’s colour scheme",
   `${stylesheet}:root{${SERIES_LIGHT}}` +
     "@media (prefers-color-scheme: dark){body{background:#121212;color:#e6edf3}" +
     `:root{${SERIES_DARK}}}`,

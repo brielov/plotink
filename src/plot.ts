@@ -30,7 +30,7 @@ function attrs(a: Readonly<Record<string, string | number>>): string {
 const SERIES = new Set(["line", "lineY", "areaY"]);
 
 /**
- * The default description (architecture §Accessibility): from the first drawn line, lineY
+ * The default description: from the first drawn line, lineY
  * or areaY with a y channel, over its points whose projected x and y are both defined:
  * `"<label>. <first x> (<first y>) – <last x> (<last y>). <min y> – <max y>."`, without the
  * x parts when x is the row index. "" when no such mark has a point.
@@ -71,7 +71,7 @@ export function plot(options: PlotOptions): string {
   if (r === undefined) return "";
 
   const defs: string[] = [];
-  // Byte-identical defs share one placeholder within an SVG (D-M3-4).
+  // Byte-identical defs share one placeholder within an SVG.
   const seen = new Map<string, string>();
   const ctx: RenderContext = {
     x: r.x.scale,

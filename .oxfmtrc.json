@@ -8,5 +8,5 @@
     ],
     "groups": [["bun", "builtin"], "external", "internal", ["parent", "sibling", "index"]]
   },
-  "ignorePatterns": ["docs/**", "*.md"]
+  "ignorePatterns": ["*.md"]
 }

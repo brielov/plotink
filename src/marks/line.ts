@@ -44,7 +44,7 @@ export function lineMark(kind: string, x: ChannelData, y: NumberChannel, options
       ctx.x.project(xs, px);
       ctx.y.project(y.values, py);
       if (!hasRun([px, py], 2, defined)) return "";
-      // Past 2 points per column, thin to O(width + gaps) (D14, I8).
+      // Past 2 points per column, thin to O(width + gaps).
       const m = thinned(px, [py], ctx.width);
       return (
         `<path ${cls} d="${linePath(curve, px.subarray(0, m), py.subarray(0, m))}" fill="none" stroke="${stroke}" ` +

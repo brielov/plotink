@@ -1,7 +1,7 @@
 /**
  * `barY(data, { x, y })`: one bar per datum on a band x, from y = 0 to y. The baseline's 0
  * is a real 0 in the y extent (Plot's implicit stack); on log the bars rise from the frame
- * bottom (D20). Rows sharing a key overlap: we never stack (D-M3-6).
+ * bottom. Rows sharing a key overlap: we never stack.
  */
 
 import { defined } from "../engine/scale.ts";

@@ -1,6 +1,6 @@
 /**
- * Channel materialization: one pass over a mark's data into typed arrays (architecture
- * §Channels), with Plot's kind inference and coercion.
+ * Channel materialization: one pass over a mark's data into typed arrays
+ * with Plot's kind inference and coercion.
  */
 
 import { clip } from "../engine/utc.ts";
@@ -41,7 +41,7 @@ export type NumberChannel = ChannelData & { kind: "number"; values: Float64Array
 /** Reads `data` once into an array, rejecting what is not iterable. */
 export function rows<T>(data: Iterable<T>, mark: string): T[] {
   checkIterable(data, `${mark} data`);
-  // A plain array is read in place (copying was a quarter of a 100k render, perf log); other
+  // A plain array is read in place (copying was a quarter of a 100k render); other
   // iterables, and Array subclasses that may override their iterator, are copied once.
   return Array.isArray(data) && Object.getPrototypeOf(data) === Array.prototype
     ? (data as T[])
@@ -72,7 +72,7 @@ export function numberChannel<T>(
  * A position channel whose kind comes from its first non-nullish value, as Plot infers it:
  * a Date makes it `time`, a string or boolean `ordinal`, anything else `number`. One pass
  * over the data; raw values are kept only for an ordinal channel. In a time channel a later
- * string is missing (deviation: Plot parses ISO strings there, D-M2-3), and numbers go
+ * string is missing (deviation: Plot parses ISO strings there), and numbers go
  * through TimeClip as Plot's `new Date(x)` does.
  */
 export function positionChannel<T>(
@@ -92,7 +92,7 @@ export function positionChannel<T>(
     }
     if (kind === "time") {
       // A plain Date's time value is already TimeClipped: clip was a fifth of a 100k Date
-      // lineChart (perf log). Subclasses may override getTime, so they are clipped.
+      // lineChart. Subclasses may override getTime, so they are clipped.
       if (v instanceof Date && Object.getPrototypeOf(v) === Date.prototype) values[i] = v.getTime();
       else values[i] = clip(typeof v === "string" ? Number.NaN : toNumber(v));
     } else values[i] = toNumber(v);
@@ -107,13 +107,13 @@ export const identity = (v: unknown): number => v as number;
 
 /**
  * A position channel's values for a continuous mark. An ordinal channel reads as all
- * missing: plot reports it (D19 on the resolved scale), so it never draws.
+ * missing: plot reports it, so it never draws.
  */
 export function numericValues(c: ChannelData): Float64Array {
   return c.kind === "ordinal" ? new Float64Array(c.codes.length).fill(Number.NaN) : c.values;
 }
 
-/** The code of a missing key: no key table entry, never interned (plan §Data layout). */
+/** The code of a missing key: no key table entry, never interned. */
 export const MISSING = 0xffffffff;
 
 type KeyKind = "string" | "number" | "time";

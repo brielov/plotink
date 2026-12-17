@@ -47,7 +47,7 @@ describe("dot", () => {
     );
   });
 
-  test("glow: a 3r halo under the radial mask, the dot, an inner dot in --chart-text", () => {
+  test("glow: a 3r halo under the radial mask, the dot, a caller-styled inner dot", () => {
     const svg = plot({ ...size, marks: [dot([1, 2], { r: 4, glow: true, fill: "red" })] });
     checkDefs(svg);
     const c = circles(svg);
@@ -56,7 +56,7 @@ describe("dot", () => {
     expect(c[0]!.rest).toMatch(/^ fill="red" mask="url\(#[^"]+\)"$/);
     expect(c[1]!.r).toBe(4);
     expect(c[2]!.r).toBeCloseTo(1.6, 5);
-    expect(c[2]!.rest).toBe(' fill="var(--chart-surface)"');
+    expect(c[2]!.rest).toBe(' class="chart-dot-core" fill="none"');
     expect(svg.match(/<radialGradient /g)!.length).toBe(1);
   });
 

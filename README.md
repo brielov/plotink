@@ -1,68 +1,127 @@
-# plotink
+# Plotink
 
-Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
-d3-canonical engine, CSS-only theming, zero runtime dependencies.
+Render SVG charts on the server with Bun and TypeScript. Compose marks on shared
+scales, or use a preset for a line chart, a sparkline or bars. Plotink fits labels,
+formats ticks and thins dense paths before it returns a string. It has **zero runtime
+dependencies** and needs no browser or client-side JavaScript.
 
-Not published to npm. Install it directly from GitHub and pin to a tag:
+## Install
+
+This README covers the development branch. Plotink ships TypeScript source and requires
+Bun 1.4.0 or newer. Install from GitHub and commit your lockfile.
 
 ```sh
-bun add github:brielov/plotink#v0.1.0
+bun add github:brielov/plotink#master
 ```
 
-> Requires Bun 1.4.0 or newer. The package ships TypeScript source.
+If you use the `v0.1.0` tag, see [Migrating from v0.1.0](#migrating-from-v010).
 
-## Usage
+## Quick start
 
 ```ts
-import { line, lineY, plot } from "plotink";
+import { line, plot, responsive } from "plotink";
+import type { Size } from "plotink";
 
-const history = [{ date: new Date("2024-01-01T00:00Z"), sell: 1012 } /* … */];
-const prices = plot({
-  width: 720,
-  height: 260,
-  label: "Daily sell price",
-  marks: [line(history, { x: "date", y: "sell" })],
+const sales = [
+  { date: new Date("2026-01-01"), units: 42 },
+  { date: new Date("2026-02-01"), units: 57 },
+  { date: new Date("2026-03-01"), units: 51 },
+  { date: new Date("2026-04-01"), units: 63 },
+];
+
+const draw = (size: Size) => plot({
+  ...size,
+  label: "Monthly sales",
+  description: "Sales rose from 42 units in January to 63 in April.",
+  marks: [line(sales, { x: "date", y: "units" })],
 });
 
-const svg = plot({
-  width: 720,
-  height: 260,
-  label: "Daily sell price",
-  marks: [lineY([1012, 1030, null, 1041, 1038])],
-});
-// Inline `svg` in your HTML. The chart scales to its container's width.
+const svg = draw({ width: 720, height: 260 });
+const html = responsive(draw);
 ```
 
-- `plot()` returns markup meant to be **inlined in HTML**: it has a `viewBox` but no
-  `xmlns`, `width` or `height`. A standalone `.svg` file or `image/svg+xml` response needs
-  `standalone()` (below).
-- When nothing can be drawn (no data, a single point, all values missing), `plot()`
-  returns `""`, so you can skip the figure. So does data whose extent spans more than
-  ~1.8e308 (the span overflows; d3 would draw NaN ticks). Bad options throw errors starting
-  `plotink: `. Bad values in your data (null, NaN, wrong types) are gaps and never
-  throw; what throws is a channel whose kind a mark cannot draw (a string or boolean x on
-  `line`, `areaY`, `dot` or rules, see Scale type; y values are read as numbers), since that is a bug in the call, not
-  in the data.
-- Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
-  text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
-  `chart-dot`, `chart-rule`, `chart-grid`, `chart-zero`, `chart-axis`, `chart-tick`,
-  `chart-stretch`) let you restyle it. With `stylesheet` on the page, tick labels, grid
-  and the zero line take the tokens in Theming instead.
+| What you need | Call | Output |
+|---|---|---|
+| One chart in an HTML page | `plot(options)` or a [preset](#presets) | Inline SVG with a viewBox |
+| Labels that adapt to the available space | [`responsive(draw)`](#responsive-charts) | HTML containing SVGs and a scoped layout style |
+| An image file or an HTTP image response | [`standalone(svg)`](#standalone) | SVG document with namespace and intrinsic size |
 
-### `plot(options)`
+The marks API follows Observable Plot and the scale and curve algorithms follow d3.
+The page controls typography and colour through [SVG classes](#styling).
+
+## Responsive charts
+
+`responsive(render, sizes?)` calls your renderer once per size on the server. Each SVG
+gets its own tick layout. The browser uses the **container width** to select one, so
+a sidebar and a full-width article can show different versions on the same page.
+The returned HTML includes a small `<style>` for layout only. No CSS file is required.
+
+| Available width | Default SVG |
+|---|---|
+| Below 448 px | 360 × 240 |
+| 448 px to below 640 px | 560 × 280 |
+| 640 px and up | 800 × 320 |
+
+For custom sizes, supply a nonempty array of positive, finite dimensions in ascending
+width order. Adjacent widths can differ by a factor of at most 1.5625.
+
+```ts
+import { lineY, plot, responsive } from "plotink";
+
+const values = [42, 57, 51, 63];
+const html = responsive(
+  (size) => plot({ ...size, label: "Monthly sales", marks: [lineY(values)] }),
+  [{ width: 320, height: 200 }, { width: 480, height: 240 }],
+);
+```
+
+Each larger SVG takes over at 80% of its design width. The widest stops growing at
+125%. The smallest stays visible when container queries are unavailable or the style
+is blocked. Give shrink-to-fit parents a width. Each size adds SVG bytes to the page,
+so a single SVG often suffices for a small chart without axes.
+
+The renderer must return trusted SVG markup. It runs repeatedly, so pass reusable
+data such as an array. When every render returns `""`, the wrapper returns `""` too.
+A mix of empty and nonempty renders throws. Give repeated charts with fades or glows
+a distinct `id` per placement to keep their SVG masks independent.
+
+### Content Security Policy
+
+If the page restricts inline styles, `responsiveCSS(sizes?)` returns the exact CSS text
+inside the style element. Hash it once per size list and include the hash in your
+policy. For example, a Bun server using the default sizes can calculate the directive
+at startup.
+
+```ts
+import { responsiveCSS } from "plotink";
+
+const hash = new Bun.CryptoHasher("sha256").update(responsiveCSS()).digest("base64");
+const styleSrc = `style-src 'self' 'sha256-${hash}'`;
+```
+
+Pass the same custom sizes to both functions. The CSS is independent of chart data.
+Recalculate hashes when changing versions or sizes and preserve the inline text
+exactly when serving the page. See [MDN’s style-src reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src).
+
+## Plot API
+
+`plot(options)` returns `""` when no mark is drawable, including a line without two
+consecutive valid points. A single dot can draw on its own. Invalid options throw
+a `TypeError` or `RangeError` starting with `plotink: `. Missing values create gaps.
+For dates use `Date` objects, and convert empty numeric fields to `null` before plotting.
 
 | Option | Meaning |
 |---|---|
 | `width`, `height` | Size in viewBox units (CSS px at design size). Required. |
 | `marks` | Array of marks, drawn in order. |
 | `label` | Accessible name (`role="img"`); without it the chart is `aria-hidden`. |
-| `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). With a `label` and no `description`, a default is written (below). |
+| `description` | Text for `<desc>`, `false`, or a function `(f) => string` given formatters (below). Labelled lines and areas can generate a default description. |
 | `x`, `y` | Scale options, below. |
 | `locale` | BCP 47 tag for tick labels, default `"en-US"`; unsupported tags fall back. Dates are always Gregorian, in the locale's words and digits. |
 | `font` | `{ size, metrics }`: tick text size (default 12.5) and the width table used to size the y gutter and thin labels on both axes: `import { sans, mono }`, or your own (see Font metrics). |
 | `margin` | `{ top, right, bottom, left }` floors. |
 | `stretch` | For sparklines: margins 0, no axes or grid, `preserveAspectRatio="none"` and strokes that keep their width as the chart stretches to its box. `dot` is not allowed. |
-| `className`, `id` | Extra root class; prefix for def ids (see Ids). |
+| `className`, `id` | Extra root class and prefix for SVG definition ids. |
 
 Scale options (`x`, `y`): `type` (`"linear"` or `"log"`; x also `"utc"` and `"band"`),
 `domain` (`[min, max]`, numbers or Dates; a band x takes the list of keys), `nice` (`true`
@@ -78,7 +137,7 @@ a dot's `r`) go up to 1e6 px and a `ticks` count up to 1e4; past that, a `RangeE
   is on x, then a Date `domain`, then `"utc"` if any x channel holds Dates, else
   `"linear"`. Numbers on a utc scale are epoch milliseconds. Strings (and booleans) on x are
   categorical: they draw as `barY` keys; on other marks they throw "not supported yet". On
-  y they are read as numbers: `"3"` draws, any other string is a gap.
+  y numeric strings such as `"3"` become numbers. Non-numeric strings create gaps.
   Pass Dates, not date strings (`new Date("2024-01-01")` when reading a CSV). Also errors:
   a string channel on an explicit utc scale, a `line`, `areaY`, `dot` or rule on a band
   x (with a `barY` beside it, say), and an explicit band `domain` that mixes strings,
@@ -103,8 +162,9 @@ a dot's `r`) go up to 1e6 px and a `ticks` count up to 1e4; past that, a `RangeE
   would be wider than 7 characters and reach 10,000, they switch to compact notation
   (`1.5M`) with the fewest decimals (0–3) at which every label is exact and distinct. When
   no such form exists (ticks like `12,345,679.5`), the labels stay fixed.
-- **Explicit `ticks` arrays** must be finite numbers or valid Dates (else `RangeError`);
-  values outside the domain are dropped and the rest shown in order (Plot keeps them all).
+- **Explicit `ticks` arrays** on continuous scales take finite numbers or valid Dates.
+  Band axes accept keys, including strings. Out-of-domain ticks are dropped and the
+  remainder appear in scale order.
 - **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
   (`"Jan\n2024"` for a two-line label). Include a `"\n"` in the result to make two lines.
 
@@ -139,16 +199,23 @@ that leaves no plot even before labels (at the default font and margins, a heigh
 less) throws a `RangeError`.
 
 **Font metrics.** Labels are measured, not rendered, so the library needs each character's
-width. `sans` (the default) is safe for Arial, Helvetica, Liberation Sans and Noto Sans;
-`mono` for monospace faces. For another tick font, generate its table and pass it:
+width. The default `sans` table covers Arial, Helvetica, Liberation Sans and Noto Sans.
+Use `mono` for monospace faces. For another tick font, run the following command in
+a checkout of this repository with development dependencies installed. Pass the result
+as `font.metrics` in place of `mono` below.
 
 ```sh
 bun scripts/metrics.ts path/to/YourFont.ttf   # prints { widths: new Float32Array([...]), fallback }
 ```
 
 ```ts
-import { plot } from "plotink";
-plot({ ..., font: { size: 12, metrics: yourTable } });
+import { lineY, mono, plot } from "plotink";
+
+const svg = plot({
+  width: 360, height: 240,
+  font: { size: 12, metrics: mono },
+  marks: [lineY([5, 8, 6, 9])],
+});
 ```
 
 Several font files give the per-glyph maximum, safe for whichever the browser picks.
@@ -157,8 +224,9 @@ Several font files give the per-glyph maximum, safe for whichever the browser pi
 
 Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y`, `y1`,
 `y2`) are field names or functions `(d, i) => value`. Missing values (null, undefined, NaN,
-±Infinity, invalid Dates) are gaps. Style options, from Plot: `stroke`, `fill`,
-`strokeWidth`, `strokeOpacity`, `fillOpacity`, `strokeDasharray`, `opacity`, `className`.
+±Infinity, invalid Dates) are gaps. Marks accept `stroke`, `strokeWidth`, `strokeOpacity`,
+`strokeDasharray`, `opacity` and `className`. Areas, bars and dots also accept `fill` and
+`fillOpacity`.
 
 - **`line(data, { x, y, curve })`**: a line through each `(x, y)`, in data order. x may be
   numbers or Dates. `curve` is `"linear"` (default), `"monotone-x"` or `"step-after"`, as
@@ -174,19 +242,22 @@ Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y
   down). With numbers alone, `barY([3, 5, 2])` uses the index as x. Rows sharing a key
   overlap; bars are never stacked.
 - **`dot(data, { x, y, r })`**: a circle per point, radius `r` (default 3), stroked like
-  Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre in
-  `var(--chart-surface)`, for a latest-point marker. `stylesheet` defines `--chart-surface`
-  (white, or near-black in dark mode); set it to your page background if that differs.
+  Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre circle
+  with `class="chart-dot-core"` and `fill="none"`. Set its fill to your page background
+  to show the centre.
 - **`ruleX(values)`, `ruleY(values)`**: lines across the plot at each value; the values
   join their scale's domain (`ruleY([0])` keeps 0 in view).
 
 ```ts
 import { areaY, dot, line, plot } from "plotink";
 
-// d: { date: Date; lower: number; upper: number; rate: number }[]
-// A band chart, in one call: a corridor, its midline, a value line and the latest point.
+const d = [
+  { date: new Date("2026-01-01"), lower: 3, upper: 6, rate: 4 },
+  { date: new Date("2026-02-01"), lower: 4, upper: 7, rate: 6 },
+  { date: new Date("2026-03-01"), lower: 4, upper: 8, rate: 5 },
+];
 const last = d.at(-1)!;
-plot({
+const svg = plot({
   width: 720, height: 260, label: "Rate", y: { inset: 6 },
   marks: [
     areaY(d, { x: "date", y1: "lower", y2: "upper", fillOpacity: 0.1 }),
@@ -203,8 +274,8 @@ edge of the box and half its stroke is cut; `y: { inset: 2 }` (about the stroke 
 keeps it whole. Bars on a log y start at the bottom of the frame, so the bar at the
 domain's minimum has no height: give `y.domain` a lower bound below your data.
 
-**Ids.** Fades and glows use `<defs>` whose ids are a hash of the chart, so two different
-charts never clash and identical ones share (it is the same def). A copy inside a
+**Ids.** Fades and glows use `<defs>` with ids derived from the chart content.
+Identical charts share the same ids. A copy inside a
 `display: none` parent breaks that sharing: browsers paint no mask from a hidden def, so
 when the same chart renders twice and one copy may be hidden (tabs, a desktop and a mobile
 variant), give each render its own `id` (`/^[A-Za-z][\w-]*$/`), which is prefixed to the
@@ -238,28 +309,31 @@ so they still add to the path.
 
 ## Presets
 
-Each preset is one `plot()` call (shown in `docs/architecture.md`, §Chart kinds) and
-returns one SVG, or `""` when nothing can be drawn.
+Each preset calls `plot()` and returns one SVG, or `""` when nothing can be drawn.
 
 ```ts
 import { bars, lineChart, multiLineChart, sparkline } from "plotink";
 
-lineChart(history, { width: 720, height: 260, label: "Sell price", x: "date", y: "sell" });
-multiLineChart(
+const north = [{ x: 1, y: 3 }, { x: 2, y: 5 }, { x: 3, y: 4 }];
+const south = [{ x: 1, y: 4 }, { x: 2, y: 2 }, { x: 3, y: 3 }];
+const size = { width: 720, height: 260 };
+
+const trend = lineChart(north, { ...size, label: "North", x: "x", y: "y" });
+const comparison = multiLineChart(
   [
-    { data: usd, color: "var(--usd)", label: "USD" },
-    { data: eur, color: "var(--eur)", label: "EUR" },
+    { data: north, color: "#195b87", label: "North" },
+    { data: south, color: "#a33c19", label: "South" },
   ],
-  { width: 720, height: 260, label: "Rates", suffix: "%" },
+  { ...size, label: "Growth rates", suffix: "%" },
 );
-sparkline([4, 6, 5, 8, null, 9], { label: "Last week" }); // 120 × 32, stretches to its box
-bars([3, -1, 4, 2], { color: "var(--accent)" });
+const spark = sparkline([4, 6, 5, 8, null, 9], { label: "Last week" });
+const changes = bars([3, -1, 4, 2], { color: "currentColor" });
 ```
 
 - Shared options: `width`, `height` (required, except `sparkline`/`bars`: 120 × 32),
   `label`, `description`, `locale`, `className`, `id`, and `font` (not on `sparkline`/`bars`).
-  `color` is the fill and stroke (default `currentColor`; leaving it out and passing
-  `"currentColor"` draw the same); `lineChart` takes `log: true`.
+  `color` sets fill and stroke and defaults to `currentColor`. For `multiLineChart`, set
+  `color` on each series. `lineChart` also accepts `log: true`.
 - `lineChart` draws an area to the bottom, a smooth line and a glowing dot on the **last
   present point**: the last point the line itself draws, i.e. the last row whose y is a
   finite number (> 0 on `log`) and whose x the line reads as present (a Date series reads
@@ -277,77 +351,54 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   `description` controls its own units.
 - `bars` emphasizes the last bar and adds a zero line when a value is negative.
 - `sparkline` and `bars` stretch to their box's width and height: give the box (a table
-  cell, a `div`) a height, e.g. `height: 32px`; with only a width, the chart keeps its
-  120:32 ratio.
+  cell or a `div`) a height and set the SVG width and height to 100% in CSS.
 - Default descriptions (labelled, no `description`) come from a line or area: `lineChart`,
   `sparkline` and `multiLineChart` (its own wording) get one; `bars`, and a `lineChart`
   with a single point, do not. Pass `description` to say more.
 
-## Responsive
+## Styling
 
-```ts
-import { lineChart, responsive } from "plotink";
+The SVG uses `currentColor` by default. These example rules suit a white page.
 
-const opts = { label: "Sell price", x: "date", y: "sell" } as const;
-const html = responsive((size) => lineChart(history, { ...opts, ...size }));
+```css
+.article .chart { display: block; width: 100%; height: auto; color: #195b87; }
+.article .chart-stretch { height: 100%; }
+.article .chart-axis { fill: #444; fill-opacity: 1; }
+.article .chart-grid { stroke: #ddd; stroke-opacity: 1; }
+.article .chart-dot-core { fill: white; }
 ```
 
-`responsive(render, sizes?)` calls `render` at each size (default 360×240, 560×280,
-800×320) and wraps the results in one `<div>`; container queries show exactly one: the
-widest whose width is at most 1.25 × the container's width, so text is drawn at 0.8–1.25 of
-its size from 288 px up (narrower containers shrink the smallest). Custom `sizes` ascend,
-with adjacent widths at most 1.5625× apart, and carry their own small `<style>`; the
-defaults need `stylesheet`. Without container-query support every size shows. `render`
-must agree with itself: all `""` gives `""`, some `""` throws (pass arrays, not one-shot
-iterables, to presets inside it).
-
-- **The same figure twice on a page** (main column and sidebar, tabs): give each copy its
-  own `id` (`lineChart(data, { ...opts, id: "main", ...size })`; see Ids). Otherwise a
-  copy's hidden renders can own the fade and glow masks another copy shows, and those
-  paint solid.
-- **Shrink-to-fit containers.** The figure is a size container, so it has no width of its
-  own: in an auto-width table cell, `inline-block`, a float or a flex item, give it (or its
-  box) a width, or it collapses.
-- **Content-Security-Policy.** Custom `sizes` add an inline `<style>`, which a strict
-  `style-src` blocks; every render then shows, stacked. Use the default sizes (their rules
-  are in `stylesheet`), or allow the scoped style by its hash (it is the same for the same
-  size list). Under a strict CSP, serve `stylesheet` itself from a CSS file, or allow it by
-  hash too.
-
-## Theming
-
-Add `stylesheet` once per page (`<style>${stylesheet}</style>`). It sizes charts to their
-container (`width: 100%`; stretch charts fill their box's height) and sets colour tokens
-for light and dark (`prefers-color-scheme`):
-
-| Token | Paints | Default light / dark |
-|---|---|---|
-| `--chart-text` | tick labels | `#57606a` / `#9198a1` |
-| `--chart-grid` | grid lines | `#d0d7de` / `#30363d` |
-| `--chart-zero` | the zero line | `#848d97` / `#6e7681` |
-| `--chart-surface` | glow-dot centres (your page background) | `#ffffff` / `#121212` |
-| `--chart-font` | tick font family | `system-ui, sans-serif` |
-| `--chart-color` | marks drawn in `currentColor` | unset: the container's text colour |
-
-Set any token on an ancestor (`.card { --chart-grid: #eee }`); the defaults have zero
-specificity, so yours win. Leave `--chart-color` unset to colour charts per row through CSS
-`color`.
+SVG presentation attributes provide overridable defaults. Marks accept `className` and
+paint options. The root carries `chart` and optionally `chart-stretch`. Other hooks include
+`chart-line`, `chart-area`, `chart-bar`, `chart-dot`, `chart-dot-core`, `chart-rule`,
+`chart-grid`, `chart-zero`, `chart-axis`, `chart-axis-x`, `chart-axis-y` and `chart-tick`.
+Choose the font family in your CSS and pass matching metrics and size through `font`
+so the renderer can fit the labels. For a stretching sparkline, give its box a height
+and set the SVG's width and height to 100%.
 
 ## Standalone
 
 ```ts
-import { lineChart, standalone } from "plotink";
+import { lineY, plot, standalone } from "plotink";
 
-const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
-// Serve as image/svg+xml, or save as .svg and use in <img src>.
+const svg = plot({ width: 720, height: 260, marks: [lineY([5, 8, 6, 9])] });
+const file = standalone(svg); // Serve as image/svg+xml.
+const branded = standalone(svg, ".chart { color: #195b87 }");
 ```
 
-`standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
-`viewBox`, and the CSS in a `<style>`, so the file renders on its own, light and dark,
-without the host page's CSS. Inside an `<img>`, `prefers-color-scheme` is the browser's,
-not the host page's. `standalone("")` is `""`. A standalone file has no container colour,
-so marks default to `#0969da` (`#4493f8` in dark) unless `--chart-color` is set; for other
-colours, pass your own `css`.
+`standalone(svg)` adds the SVG namespace and intrinsic dimensions from the viewBox.
+It no longer embeds a default theme. To style an image used through `<img>`, pass your
+own trusted CSS as the second argument. Only a nonempty CSS string adds a `<style>`
+element. `standalone("")` returns `""`.
+
+## Migrating from v0.1.0
+
+- Remove the `stylesheet` import. `responsive()` embeds its own layout rules for both
+  default and custom sizes. Add a CSP hash where required.
+- Set colours and fonts on your page. Replace `--chart-surface` with a fill rule on
+  `.chart-dot-core`. For standalone files, pass any desired theme explicitly.
+- `multiLineChart` includes `suffix` in its default accessible description. Custom
+  descriptions still control their own units.
 
 ## Development
 
@@ -358,4 +409,4 @@ bun run bench           # render-time workloads
 PLOTINK_LONG=1 bun test #  oracle tests at their long budgets
 ```
 
-Design: `docs/architecture.md`. License: MIT.
+Licensed under the [MIT License](LICENSE).

@@ -1,5 +1,5 @@
 /**
- * The context-free defs behind `fade` and `glow` (architecture §Output SVG, Defs): alpha
+ * The context-free defs behind `fade` and `glow`: alpha
  * masks over gradients driven by `stop-opacity` only, in objectBoundingBox units, with no
  * colour, `currentColor` or `var()`, so marks painted by each row's own colour can share
  * them. A def that references another is registered after it.
@@ -16,7 +16,7 @@ export function fadeMask(ctx: RenderContext): string {
   return mask(ctx, gradient);
 }
 
-/** The radial glow halo (D-M3-5: 0.5 at the centre to 0 at the edge); returns `url(#…)`. */
+/** The radial glow halo (0.5 at the centre to 0 at the edge); returns `url(#…)`. */
 export function glowMask(ctx: RenderContext): string {
   const gradient = ctx.def("radialGradient", {}, STOPS(0.5));
   return mask(ctx, gradient);

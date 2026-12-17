@@ -1,5 +1,5 @@
 /**
- * `lineChart` and `multiLineChart`: each is exactly its architecture §Chart kinds `plot()`
+ * `lineChart` and `multiLineChart`: each is one `plot()`
  * call, with a latest-point dot on each line's last present row.
  */
 
@@ -112,7 +112,7 @@ export interface MultiLineChartOptions extends PresetOptions {
 
 /**
  * One monotone line and a dot per drawn series, in input order. A series is drawn exactly
- * when `line(s.data, { x: "x", y: "y" }).drawable` is true (§Drawability).
+ * when `line(s.data, { x: "x", y: "y" }).drawable` is true.
  */
 export function multiLineChart(
   series: readonly SeriesInput[],

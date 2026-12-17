@@ -17,7 +17,7 @@ export const MAX_TIME = 8.64e15;
 
 /**
  * Coordinates at or beyond this magnitude are never written. Rounding them to two
- * decimals would overflow, and no viewBox is that large (D-M1-6).
+ * decimals would overflow, and no viewBox is that large.
  */
 const COORDINATE_LIMIT = 1e9;
 

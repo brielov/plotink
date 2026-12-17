@@ -1,5 +1,5 @@
 /**
- * d3-scale's `scaleLog` at base 10, for positive domains only (D-M3-8): projection,
+ * d3-scale's `scaleLog` at base 10, for positive domains only: projection,
  * `ticks`, `nice` and the label selection of `tickFormat`. Values ≤ 0 project to NaN.
  */
 
@@ -71,7 +71,7 @@ export function logTicks(a: number, b: number, count: number): number[] {
 }
 
 /**
- * d3's log `nice()`: the domain out to whole powers of ten. Deviation (D-M3-8): a bound
+ * d3's log `nice()`: the domain out to whole powers of ten. Deviation: a bound
  * that would overflow to Infinity (or underflow to 0) keeps its un-niced value.
  */
 export function logNice(d: readonly [number, number]): [number, number] {

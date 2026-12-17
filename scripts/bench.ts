@@ -1,6 +1,6 @@
 /**
- * Render-time workloads: median of repeated runs after warm-up; results go to
- * docs/perf-log.md. With `--check` (the gate, I11), a workload with a target fails when its
+ * Render-time workloads: median of repeated runs after warm-up.
+ * With `--check`, a workload with a target fails when its
  * median misses the target in three consecutive attempts, and every output is checked once:
  * non-empty when drawable, and for the thinning workloads at most k × (⌈width⌉ + 1 + g)
  * vertices per path (k = 4 per line; an area writes both edges: 8 with one, 12 with two), g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
