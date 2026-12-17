@@ -1,7 +1,7 @@
 {
   "name": "plotink",
   "version": "0.1.0",
-  "description": "Server-side SVG charts for Bun and TypeScript: Observable Plot's marks model on a d3-canonical engine, CSS-only theming, zero dependencies.",
+  "description": "Server-rendered SVG charts for Bun and TypeScript with composable marks, responsive layouts and zero runtime dependencies.",
   "keywords": [
     "bun",
     "chart",

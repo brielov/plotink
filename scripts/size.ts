@@ -1,10 +1,4 @@
-/**
- * Library size (I11): src/index.ts bundled, minified and gzipped. Exits 1 above CEILING.
- * The ceiling is the brief's 12,288 B unless behaviour-preserving work cannot reach it;
- * then it is the measured size rounded up to the next 64 B (D-M4-5), so the gate stops
- * any growth, and the perf log records why.
- */
-// Ratcheted per D-M4-5: see the perf log, "M4 size decision".
+/** Maximum gzipped size of the minified public entry point, in bytes. */
 const CEILING = 19_072;
 
 const result = await Bun.build({

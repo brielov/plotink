@@ -12,9 +12,9 @@ export type Curve = "linear" | "monotone-x" | "step-after";
 /*
  * Path data is written as ASCII bytes into one scratch buffer and decoded once per path:
  * a string per coordinate and a rope node per `+=` made multiLineChart allocate ~11× its
- * output and spend more CPU in GC than in rendering (perf log, full pass audit). One path
+ * output and spend more CPU in GC than in rendering. One path
  * is written at a time, synchronously, with no caller code running meanwhile, so the
- * buffer is never shared (architecture §Concurrency model).
+ * buffer is never shared.
  */
 const decoder = new TextDecoder();
 const SMALL = 1 << 16;
@@ -280,7 +280,7 @@ export function linePath(curve: Curve, px: Float64Array, py: Float64Array): stri
 
 /**
  * curveLinear's output for a line, written into a local string: the emitter protocol costs
- * 45% on 100k points (perf log, M3 guard), and linear is the common large case. A one-point
+ * 45% on 100k points, and linear is the common large case. A one-point
  * run is `Mx,yZ`, as curveLinear writes it.
  */
 function linearPath(px: Float64Array, py: Float64Array): string {

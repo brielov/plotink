@@ -1,5 +1,5 @@
 /**
- * The contract between plot and its marks (architecture § Internal contract). Plot infers
+ * The contract between plot and its marks. Plot infers
  * scales from `channels`, checks drawability, and asks each mark for its markup.
  */
 
@@ -99,8 +99,8 @@ export function checkStroke(style: StrokeStyle, kind: string): void {
 }
 
 /**
- * y = 0 in inner coordinates, clamped into the frame (D-M3-7); the frame bottom where y(0)
- * is NaN, as on log (D20). The bottom of bars and of areas with `y`.
+ * y = 0 in inner coordinates, clamped into the frame; the frame bottom where y(0)
+ * is NaN, as on log. The bottom of bars and of areas with `y`.
  */
 export function zeroLine(ctx: RenderContext): number {
   const zero = new Float64Array(1);
@@ -165,7 +165,7 @@ export function strokeAttrs(style: StrokeStyle): string {
   return out;
 }
 
-/** Under `stretch`, strokes keep their width as the viewBox stretches (architecture §Output SVG). */
+/** Under `stretch`, strokes keep their width as the viewBox stretches. */
 export function nonScaling(ctx: RenderContext): string {
   return ctx.stretch ? ' vector-effect="non-scaling-stroke"' : "";
 }

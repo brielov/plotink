@@ -1,7 +1,7 @@
 /**
  * `areaY(data, { x, y })`: the area between a baseline and y over x, or between y1 and y2.
  * With `y`, the baseline is y = 0 (a real 0 in the y extent, as Plot's implicit stack
- * gives it), or the frame bottom with `baseline: "frame"` or on a log scale (D20).
+ * gives it), or the frame bottom with `baseline: "frame"` or on a log scale.
  */
 
 import { areaPath } from "../engine/curve.ts";

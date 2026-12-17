@@ -11,7 +11,7 @@ import type { Mark } from "./mark.ts";
 export function lineY(values: Iterable<number | null | undefined>, options: LineStyle = {}): Mark {
   checkIterable(values, "lineY values");
   // An index loop for arrays: Float64Array.from's iterator-and-callback path was 31% of a
-  // 100k render (perf log, full pass). A hole reads undefined either way (missing).
+  // 100k render. A hole reads undefined either way (missing).
   let y: Float64Array;
   if (Array.isArray(values)) {
     y = new Float64Array(values.length);

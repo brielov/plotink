@@ -1,6 +1,6 @@
 /**
- * `sparkline` and `bars`: small stretch charts for table rows, each exactly its
- * architecture §Chart kinds `plot()` call. Default size 120 × 32.
+ * `sparkline` and `bars`: small stretch charts for table rows, built with a
+ * single `plot()` call. Default size 120 × 32.
  */
 
 import { areaY } from "../marks/area.ts";

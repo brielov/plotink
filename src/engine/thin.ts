@@ -1,5 +1,5 @@
 /**
- * Thinning (architecture §Thinning rule, D14, I8): one streaming pass in index order. A run
+ * Thinning: one streaming pass in index order. A run
  * is a maximal sequence of consecutive defined points in the same column, floor(px), of one
  * viewBox unit. From each run it keeps first, last, and each edge's argmin and argmax (first
  * occurrence on ties), deduplicated and in index order. Undefined points stay, one per gap,
@@ -12,7 +12,7 @@ import { defined } from "./scale.ts";
  * Compacts `px` and each of the one or two `ys` (a line, or an area's edges) in place to the points thinning keeps and returns their
  * count m: the arrays' first m entries. Writes never overtake reads: a run's kept indices
  * are ≥ the write position plus their rank, so in place is safe. One edge (lines) takes
- * its own loop, with no per-point indirection through the edge list (plan §Data layout).
+ * its own loop, with no per-point indirection through the edge list.
  */
 export function thin(px: Float64Array, ys: readonly Float64Array[]): number {
   return ys.length === 1 ? thinOne(px, ys[0]!) : thinTwo(px, ys[0]!, ys[1]!);
@@ -184,7 +184,7 @@ function thinTwo(px: Float64Array, ya: Float64Array, yb: Float64Array): number {
   return w;
 }
 
-/** `thin` when the series has more than two points per column of `width` (D14's trigger). */
+/** `thin` when the series has more than two points per column of `width`. */
 export function thinned(px: Float64Array, ys: readonly Float64Array[], width: number): number {
   return px.length > 2 * width ? thin(px, ys) : px.length;
 }

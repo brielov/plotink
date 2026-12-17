@@ -1,7 +1,7 @@
 /**
  * Time tick labels, ported from Plot 0.6 (`inferTimeFormat`, `formatTimeInterval`,
- * `formatConditional`) with d3's strftime formats replaced by `Intl` in UTC (D-M2-1).
- * Each label is one or two lines; line 2 shows only where it changes (the year line, D10).
+ * `formatConditional`) with d3's strftime formats replaced by `Intl` in UTC.
+ * Each label is one or two lines; line 2 shows only where it changes (the year line).
  */
 
 import { dateFormat, paddedInteger } from "./format.ts";
@@ -29,7 +29,7 @@ type Part = (t: number, locale: string) => string;
 
 const pad = (v: number, width: number) => String(v).padStart(width, "0");
 const intl = (options: Intl.DateTimeFormatOptions): Part => {
-  // The cache key once per format, not per tick (perf log, full pass).
+  // The cache key once per format, not per tick.
   const key = JSON.stringify(options);
   return (t, locale) => dateFormat(locale, options, key).format(t);
 };
@@ -55,7 +55,7 @@ const FORMATS: readonly (readonly [Interval, number, Part, Part | undefined])[] 
   [utcMonth, Infinity, month, year],
   [utcDay, 6 * MONTH, day, month],
   [utcHour, 3 * DAY, hour, monthDay],
-  // Deviation (D-M2-2): Plot's line 2 here is AM/PM, which 24-hour locales lack.
+  // Deviation: Plot's line 2 here is AM/PM, which 24-hour locales lack.
   [utcMinute, 6 * HOUR, hourMinute, monthDay],
   [utcSecond, 30 * MINUTE, seconds, hourMinute],
 ];

@@ -1,5 +1,5 @@
 /**
- * Preset option checks and the pieces presets share (M5 §Presets). Every field's type is
+ * Preset option checks and the pieces presets share. Every field's type is
  * checked here, so an error names the preset, not the `plot()` option it feeds.
  */
 

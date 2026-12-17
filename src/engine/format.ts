@@ -1,7 +1,7 @@
 /**
  * Tick label formatting. Precision follows d3-scale's `tickFormat` for a linear scale:
  * `precisionFixed(tickStep(d0, d1, count))`; the digits come from `Intl`. Negative labels
- * use U+2212 and −0 prints as 0, as in d3-format (D16).
+ * use U+2212 and −0 prints as 0, as in d3-format.
  */
 
 import { tickStep } from "./linear.ts";
@@ -12,7 +12,7 @@ const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
 const MINUS = String.fromCharCode(0x2212);
 
 /**
- * The locale to format in: the given one if the runtime supports it, else en-US (D18).
+ * The locale to format in: the given one if the runtime supports it, else en-US.
  * Malformed tags fall back instead of throwing.
  */
 export function resolveLocale(locale: string | undefined): string {
@@ -120,7 +120,7 @@ export function linearTickFormat(
   return (value) => minus(f.format(value));
 }
 
-/** D13's compact range: the widest label is over 7 characters and max |tick| ≥ 1e4. */
+/** The compact range: the widest label is over 7 characters and max |tick| ≥ 1e4. */
 function compactRange(ticks: readonly number[], labels: readonly string[]): boolean {
   // Index loops: a spread into Math.max overflows the stack on huge tick counts.
   let widest = 0;
@@ -134,9 +134,9 @@ function compactRange(ticks: readonly number[], labels: readonly string[]): bool
 
 /**
  * Labels for number ticks: d3's fixed labels, or compact ones when the widest fixed label
- * is over 7 characters and max |tick| ≥ 1e4 (D13). Compact labels use the fewest fraction
- * digits d ≤ 3 at which every tick is exact in its compact unit and the labels are distinct
- * (D-M2-5). If no d works, the fixed labels stay.
+ * is over 7 characters and max |tick| ≥ 1e4. Compact labels use the fewest fraction
+ * digits d ≤ 3 at which every tick is exact in its compact unit and the labels are distinct.
+ * If no d works, the fixed labels stay.
  */
 export function numberLabels(
   ticks: readonly number[],
@@ -168,7 +168,7 @@ export function cacheSize(): number {
 /** The fewest significant digits (1–17) that write `t` exactly. */
 function exactDigits(t: number): number {
   // A safe integer's are its digits without trailing zeros: no toPrecision search (500
-  // band keys spent a quarter of the render there; perf log, full pass).
+  // band keys spent a quarter of the render there).
   if (Number.isSafeInteger(t) && t !== 0) {
     let m = Math.abs(t);
     while (m % 10 === 0) m /= 10;
@@ -181,7 +181,7 @@ function exactDigits(t: number): number {
 }
 
 /**
- * Labels for log ticks (D-M3-1): d3's label selection (`labelled`; the rest get ""),
+ * Labels for log ticks: d3's label selection (`labelled`; the rest get ""),
  * rendered by Intl at each tick's fewest exact significant digits (d3 trims to exact), so
  * linear-fallback ticks such as 1005 keep their digits. Compact from 1e4; scientific below
  * 1e-4 or from 1e15, where plain digits would run to hundreds of characters. Ticks are
@@ -206,16 +206,16 @@ export function exactLabel(v: number, locale: string): string {
   return minus(numberFormat(locale, { maximumSignificantDigits: exactDigits(v) }).format(v));
 }
 
-/** Formatters for a function `description` (architecture §Accessibility). */
+/** Formatters for a function `description`. */
 export interface Formatters {
   x(v: number | Date): string;
   y(v: number): string;
 }
 
 /**
- * The description formatters (architecture §Accessibility): dates in `dateStyle: "medium"`
+ * The description formatters: dates in `dateStyle: "medium"`
  * (UTC); numbers, x and y alike, at the y tick precision + 2 in fixed notation, or compact
- * with 3 significant digits on a log y or when the y ticks are in D13's compact range. A
+ * with 3 significant digits on a log y or when the y ticks are in the compact range. A
  * missing value (nullish, NaN, ±Infinity, an invalid Date) prints "".
  */
 export function valueFormatters(

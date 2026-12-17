@@ -58,7 +58,7 @@ export function escapeAttr(value: string): string {
 export function num(v: number): string {
   const n = Math.round(v * 100);
   if (!Number.isFinite(n)) throw new Error(`plotink: internal error, non-finite coordinate ${v}`);
-  // Integer hundredths format faster than a fractional double (perf log, M3 guard): write
+  // Integer hundredths format faster than a fractional double: write
   // the whole part and up to two decimals as String(n / 100) would. Below 1e15 hundredths a
   // decimal has at most 15 significant digits, so it round-trips and String agrees; past
   // that (never a real coordinate) the double path keeps the old output.
@@ -72,7 +72,7 @@ export function num(v: number): string {
   return `${(n - f) / 100}${FRACTION[f]}`;
 }
 
-/** The written fraction of each hundredths remainder: "", ".05", ".5", ".25" (perf log). */
+/** The written fraction of each hundredths remainder: "", ".05", ".5", ".25". */
 const FRACTION = Array.from({ length: 100 }, (_, f) =>
   f === 0 ? "" : f % 10 === 0 ? `.${f / 10}` : f < 10 ? `.0${f}` : `.${f}`,
 );

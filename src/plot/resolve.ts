@@ -108,9 +108,9 @@ export interface Resolved {
   readonly innerWidth: number;
   readonly innerHeight: number;
   readonly fontSize: number;
-  /** The resolved locale (D18). */
+  /** The resolved locale. */
   readonly locale: string;
-  /** Margins 0, no axes or grid; the SVG stretches to its box (§Stretch). */
+  /** Margins 0, no axes or grid; the SVG stretches to its box. */
   readonly stretch: boolean;
   readonly x: ResolvedScale;
   readonly y: ResolvedScale;
@@ -257,8 +257,8 @@ function timeBound(marks: readonly Mark[], scale: "x" | "y"): boolean {
 }
 
 /**
- * The finite extent of every channel bound to `scale`, or undefined if none is bound. D19
- * on the resolved scale: only barY's ordinal x reaches a band scale, and nothing else does.
+ * The finite extent of every channel bound to `scale`, or undefined if none is bound.
+ * Only barY's ordinal x reaches a band scale, and nothing else does.
  * A channel with no defined value takes no part. On a utc scale a number past the Date range
  * is missing, as Plot's `new Date(x)` makes it (a time channel is already clipped).
  */
@@ -300,13 +300,13 @@ function extent(
       if (c.kind === "time" && type === "log")
         fail(`a time channel cannot use the log ${scale} scale`);
       // A zero baseline is a real 0 in the data (Plot's implicit stackY gives y1 = 0, even
-      // for rows with no y), so it joins the extent; on log it adds nothing (D20).
+      // for rows with no y), so it joins the extent; on log it adds nothing.
       let some = c.baseline === "zero" && type !== "log" && c.values.length > 0;
       if (some) {
         lo = Math.min(lo, 0);
         hi = Math.max(hi, 0);
       }
-      // On log, data ≤ 0 is missing (D20); the bound stays NaN-free.
+      // On log, data ≤ 0 is missing; the bound stays NaN-free.
       const floor = type === "log" ? 0 : -Infinity;
       // Index loop: for…of over a typed array is ~16× slower in JSC (perf-log, M1 guard).
       const values = c.values;
@@ -496,7 +496,7 @@ function labelsFor(
   });
 }
 
-/** Band key labels, one line each (D-M3-3): strings as written, numbers through Intl, times as their time labels joined. */
+/** Band key labels, one line each: strings as written, numbers through Intl, times as their time labels joined. */
 function bandLabels(
   keys: readonly (string | number)[],
   kind: BandKeys["kind"],
@@ -542,7 +542,7 @@ function countOf(o: ScaleOptions, hint: number): number {
  * Whether some `minRun` consecutive points have every channel defined once projected:
  * `hasRun` over the projected columns, projected a chunk at a time and stopped at the first
  * run, so a drawable series pays for its first points, not all of them (render projects
- * them again; perf log, full pass). A missing or out-of-domain band key is undefined.
+ * them again). A missing or out-of-domain band key is undefined.
  */
 function projectedRun(
   channels: readonly ChannelData[],
@@ -618,7 +618,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   const metrics = options.font?.metrics ?? sans;
   const locale = resolveLocale(options.locale);
   const stretch = options.stretch === true;
-  // Under stretch: margins 0, no axes, no grid (§Stretch).
+  // Under stretch: margins 0, no axes, no grid.
   const m = stretch ? { top: 0, right: 0, bottom: 0, left: 0 } : (options.margin ?? {});
   const xAxisOn = !stretch && xo.axis !== false;
   const yAxisOn = !stretch && yo.axis !== false;
@@ -659,7 +659,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   ) {
     badNumber("width, height, margin and font.size leave no inner plot");
   }
-  // inset: never inverts, by the smallest inner size layout can give (D-M3-7).
+  // inset: never inverts, by the smallest inner size layout can give.
   const insetX = xo.inset ?? 0;
   const insetY = yo.inset ?? 0;
   // y labels may take up to the gutter cap, unless the y axis is off (always under stretch).
@@ -678,7 +678,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
   /**
    * Fits one axis: from the hinted count, reduce (count × 0.75, or every k-th value of an
    * explicit array) until `ok` accepts the labels, at most 20 rounds for counts. Below 2 labels the
-   * axis shows none (architecture degrade rule); the grid keeps the last ticks.
+   * axis shows none; the grid keeps the last ticks.
    */
   function fit(
     o: ScaleOptions,
@@ -714,7 +714,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
       // thousands) and runs until it fits or under 2 labels are left: each round shrinks.
       if ((round === 20 && !thinned) || ticks.length <= 2) return { ticks, labels: [] };
       let next: number[];
-      // Band ticks thin as an explicit array too, from every band (§Band axes, amended CP7).
+      // Band ticks thin as an explicit array too, from every band.
       if (thinned) {
         let k = Math.ceil(all.length / Math.max(1, Math.floor((ticks.length - 1) * 0.75)));
         while (Math.ceil(all.length / k) >= ticks.length) k++;
@@ -728,7 +728,7 @@ export function resolve(options: PlotOptions): Resolved | undefined {
     }
   }
 
-  /** One layout at `lines` x label lines (0 = no x axis), following §Layout's order. */
+  /** One layout at `lines` x label lines (0 = no x axis). */
   function attempt(lines: number): Resolved | undefined {
     const bottom = bottomFor(lines);
     const innerHeight = height - top - bottom;

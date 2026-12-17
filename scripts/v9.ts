@@ -1,5 +1,5 @@
 /**
- * V9, the mask spike (architecture §Verification): identical faded sparklines under
+ * Check SVG masks: identical faded sparklines under
  * `color: red` and `color: green`, sharing one alpha mask, inline and as `<img>`.
  * Writes gallery/v9.html for browser checks and checks the fade in resvg here: the mask
  * must make the fill fade from opaque at the top to clear at the bottom.
