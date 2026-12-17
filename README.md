@@ -108,6 +108,25 @@ a dot's `r`) go up to 1e6 px and a `ticks` count up to 1e4; past that, a `RangeE
 - **`tickFormat`** on a utc scale receives a `Date`, and `defaultLabel` is what would render
   (`"Jan\n2024"` for a two-line label). Include a `"\n"` in the result to make two lines.
 
+**Precision for explicit ticks.** A linear axis uses the domain and a count of 10 to
+choose the default precision for an array of ticks, as in Plot. On a domain of 0–1,
+the tick at 0.25 can read `0.3`. To keep quarter points, format the numeric tick value
+directly. Here the data are already percentages and 0.25 should read `0,25 %`.
+
+```ts
+import { lineY, plot } from "plotink";
+
+const ticks = [0, 0.25, 0.5, 0.75, 1];
+const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+const svg = plot({
+  width: 720,
+  height: 260,
+  locale: "es-AR",
+  y: { ticks, tickFormat: (value) => number.format(Number(value)) + " %" },
+  marks: [lineY(ticks)],
+});
+```
+
 **Layout.** Margins come from your options and the axes, never from the labels, except the
 left gutter, which is sized to the widest y label (at most 40% of the width). Labels are
 measured with `font.metrics`, then thinned until they fit: every label stays inside the
