@@ -178,12 +178,29 @@ describe("preset ≡ call", () => {
           }),
         ]),
         description: (f) =>
-          `Rates. ${drawn.map(({ s, n }) => `${s.label ?? `Series ${n + 1}`} ${f.y(lastOf(s).y!)}`).join("; ")}.`,
+          `Rates. ${drawn.map(({ s, n }) => `${s.label ?? `Series ${n + 1}`} ${f.y(lastOf(s).y!)}${suffix ?? ""}`).join("; ")}.`,
       });
       expect(multiLineChart(series, { width: 720, height: 260, label: "Rates", suffix })).toBe(
         want,
       );
     }
+  });
+
+  test("multiLineChart escapes the suffix once and respects description overrides", () => {
+    const series = [
+      {
+        data: [
+          { x: 1, y: 1 },
+          { x: 2, y: 2 },
+        ],
+      },
+    ];
+    const opts = { width: 360, height: 240, label: "Rates", suffix: "<&" };
+    expect(multiLineChart(series, opts)).toMatch(/<desc>Rates\. Series 1 [^<]+&lt;&amp;\.<\/desc>/);
+    expect(multiLineChart(series, { ...opts, description: "Custom" })).toContain(
+      "<desc>Custom</desc>",
+    );
+    expect(multiLineChart(series, { ...opts, description: false })).not.toContain("<desc>");
   });
 
   test("sparkline and bars, default and given sizes", () => {
