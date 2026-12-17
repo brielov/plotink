@@ -106,7 +106,7 @@ export interface SeriesInput {
 const SERIES = { data: "object", color: "string", label: "string" } as const;
 
 export interface MultiLineChartOptions extends PresetOptions {
-  /** Appended to each y tick label, e.g. `"%"`. */
+  /** Appended to each y tick label and each last value in the default description, e.g. `"%"`. */
   suffix?: string;
 }
 
@@ -152,7 +152,8 @@ export function multiLineChart(
     y: suffix === undefined ? undefined : { tickFormat: (_v, _i, s) => s + suffix },
     description:
       description === undefined && label
-        ? (f) => `${label}. ${lasts.map(([name, v]) => `${name} ${f.y(v)}`).join("; ")}.`
+        ? (f) =>
+            `${label}. ${lasts.map(([name, v]) => `${name} ${f.y(v)}${suffix ?? ""}`).join("; ")}.`
         : description,
     marks,
   });
