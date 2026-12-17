@@ -194,6 +194,17 @@ describe("explicit domains and ticks", () => {
     })!;
     expect(r.y.labels).toEqual([["0.3"], ["0.5"]]);
   });
+  test("tickFormat receives each exact quarter even when its default label rounds", () => {
+    const ticks = [0, 0.25, 0.5, 0.75, 1];
+    const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+    const r = resolve({
+      ...base,
+      locale: "es-AR",
+      y: { ticks, tickFormat: (value) => number.format(Number(value)) + " %" },
+      marks: [lineY(ticks)],
+    })!;
+    expect(r.y.labels).toEqual([["0 %"], ["0,25 %"], ["0,5 %"], ["0,75 %"], ["1 %"]]);
+  });
   test("a numeric utc domain is rounded to whole ms, as scaleUtc", () => {
     const r = resolve({
       ...base,
