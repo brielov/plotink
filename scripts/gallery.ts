@@ -1,5 +1,6 @@
+import { stylesheet } from "../gallery/figure.ts";
 /**
- * Writes the gallery (M5 V7), styled only by the shipped `stylesheet`:
+ * Writes the gallery (M5 V7), styled only by the gallery’s `stylesheet`:
  * - gallery/index.html: the scenarios and every fixture, each in a light and a dark panel.
  *   Dark panels use the stylesheet's own dark tokens, rewritten from its
  *   `prefers-color-scheme` block to a `.dark` scope, so no browser setting is assumed.
@@ -9,7 +10,6 @@
  */
 import { fixtures } from "../gallery/fixtures.ts";
 import { embed, sections } from "../gallery/scenarios.ts";
-import { stylesheet } from "../src/index.ts";
 
 // The stylesheet's dark block, `@media (prefers-color-scheme: dark){:where(:root){…}…}`, is
 // its last rule; the gallery replaces it with the same tokens on `.dark`.

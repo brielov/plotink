@@ -1,12 +1,14 @@
 /**
- * The figure layer (M5 CP1): `stylesheet` tokens and contrast, `standalone`, `responsive`
+ * Gallery and SVG output (M5 CP1): `stylesheet` tokens and contrast, `standalone`, `responsive`
  * markup and errors, and V3 well-formedness on every figure output.
  */
 import { describe, expect, test } from "bun:test";
 
 import { SaxesParser } from "saxes";
 
-import { dot, line, plot, responsive, standalone, stylesheet } from "../src/index.ts";
+import { responsive, stylesheet } from "../gallery/figure.ts";
+import * as api from "../src/index.ts";
+import { dot, line, plot, standalone } from "../src/index.ts";
 import type { Size } from "../src/index.ts";
 import { checkDefs } from "./oracles/defs.ts";
 import { assertWellFormed } from "./oracles/xml.ts";
@@ -104,13 +106,26 @@ describe("stylesheet", () => {
             ),
           ],
         }),
+        stylesheet,
       ),
     );
   });
 });
 
+test("the public API leaves page layout and themes to the caller", () => {
+  expect("responsive" in api).toBe(false);
+  expect("stylesheet" in api).toBe(false);
+});
+
 describe("standalone", () => {
   const svg = '<svg viewBox="0 0 320 160" class="chart" aria-hidden="true"><g/></svg>';
+
+  test("no built-in CSS for standalone documents or inline charts", () => {
+    const chart = plot({ width: 320, height: 160, marks: [dot([1, 2], { glow: true })] });
+    expect(chart).toStartWith("<svg ");
+    expect(standalone(chart)).toBe(standalone(chart, ""));
+    expect(standalone(chart)).not.toMatch(/<style| style=|--chart-|<div/);
+  });
 
   test("adds xmlns, width and height from the viewBox, and the CSS first", () => {
     expect(standalone(svg, ".a{}")).toBe(

@@ -6,6 +6,7 @@
  * vertices per path (k = 4 per line; an area writes both edges: 8 with one, 12 with two), g the data's gaps (⌈width⌉ bounds the inner width), so a trigger that
  * never fires fails.
  */
+import { responsive } from "../gallery/figure.ts";
 import {
   areaY,
   barY,
@@ -16,7 +17,6 @@ import {
   lineY,
   multiLineChart,
   plot,
-  responsive,
   sparkline,
 } from "../src/index.ts";
 import type { Mark, PlotOptions } from "../src/index.ts";

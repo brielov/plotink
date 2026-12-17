@@ -50,6 +50,6 @@
 - Presets are one `plot()` call built from public marks; options are checked with
   `checkOptions(name, o, fields)` so errors name the preset; undefined options pass
   through (`src/presets/options.ts`).
-- Figure-level functions (`responsive`, `standalone`) take and return strings only and
-  import nothing from marks or plot (`src/figure.ts`).
+- Keep HTML, responsive layout and themes in the gallery. `standalone` takes and returns
+  strings and imports nothing from marks or plot (`src/figure.ts`).
 - Gallery copies of one responsive figure each get an `id` (R3) (`gallery/scenarios.ts`).

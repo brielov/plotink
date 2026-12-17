@@ -12,7 +12,7 @@ import { expect, test } from "bun:test";
 
 import { SaxesParser } from "saxes";
 
-import { responsive, stylesheet } from "../../src/index.ts";
+import { responsive, stylesheet } from "../../gallery/figure.ts";
 import type { Size } from "../../src/index.ts";
 import { LONG_TIMEOUT, budget, rng } from "./random.ts";
 

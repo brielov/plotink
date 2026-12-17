@@ -11,7 +11,7 @@ Success means:
 - The library draws the first consumer's kinds of chart (line, multi-line, band, bars, sparkline). Quality
   is judged against the canonical libraries and against readability at every width, not
   against the first consumer's current output, which has visual bugs, especially on mobile. [U]
-- Tick text in a responsive figure, at the default `font.size`, displays between 10 and 16
+- Tick text in the gallery’s responsive figure, at the default `font.size`, displays between 10 and 16
   CSS px at every container width from the smallest size's width ÷ 1.25 up (288px with
   default sizes), whatever the root font size.
 - The API is Observable Plot's model: marks composed on a plot with shared scales, plus
@@ -42,7 +42,7 @@ Success means:
   (strict XML), `@resvg/resvg-js` (rasterizing) and `fontkit`.
 - No runtime-specific APIs in `src/`: no `Bun.*`, `node:*`, `process`, DOM, or `Intl`
   beyond `NumberFormat` and `DateTimeFormat`. Only Bun ≥ 1.4 is tested. [U]
-- Theming is CSS only: classes and custom properties. [U]
+- Callers own styling and responsive layout. Plotink emits SVG with class hooks and presentation attributes. [U]
 - Verified on Bun 1.4.5: es-AR compact with 1 fraction digit gives `238,6 M` (U+00A0;
   default options give `239 M`); es-AR UTC dates give `ene`, `1 dic`; en-US writes `-3`
   and `-0` with a hyphen-minus; an invalid locale tag throws `RangeError`. Goldens depend on
@@ -79,7 +79,7 @@ engine ← svg ← marks ← plot ← presets/figure. Nothing imports upward.
      the root.
 5. **presets** (`src/presets/`): `lineChart`, `multiLineChart`, `sparkline`, `bars`.
    - Must not: use anything a user could not.
-6. **figure** (`src/figure.ts`): `responsive()`, `stylesheet`, `standalone()`.
+6. **figure** (`src/figure.ts`) serializes standalone SVG documents.
    - Must not: touch plot internals.
 
 ## Interfaces
@@ -104,8 +104,6 @@ export function sparkline(values: Iterable<number | null | undefined>, options?:
 export function bars(values: Iterable<number | null | undefined>, options?: BarsOptions): string;
 
 // figure
-export function responsive(render: (size: Size) => string, sizes?: readonly Size[]): string; // ascending widths
-export const stylesheet: string;
 export function standalone(svg: string, css?: string): string;
 
 // text metrics
@@ -161,7 +159,7 @@ interface Formatters { x(v: number | Date): string; y(v: number): string } // fo
 - `areaY({ baseline: "frame" })`: with only `y`, the area fills down to the bottom of the
   plot instead of to y = 0. It adds no zero baseline to inference, so it works on log and
   on padded domains.
-- `dot({ glow: true })`: a radial halo, plus an inner dot drawn in `var(--chart-surface)`.
+- `dot({ glow: true })`: a radial halo, plus a `.chart-dot-core` circle with `fill="none"`.
 - `dot` takes `r` (radius, Plot's name and default, 3).
 
 **Drawability:**
@@ -171,7 +169,7 @@ interface Formatters { x(v: number | Date): string; y(v: number): string } // fo
 - `plot()` re-checks after inference, counting points whose projected coordinates are all
   *defined*: finite with |v| < 1e9 (`defined` in the engine, D-M1-6). It returns `""` when no mark is drawable under the resolved
   scales (D12, deviation: Plot draws an empty frame).
-- Presets, and `responsive()` when its renders are empty, return `""` too.
+- Presets with no drawable marks return `""` too.
 - `multiLineChart` drops exactly the series for which
   `line(s.data, { x: "x", y: "y" }).drawable` is false. Callers build their key with that
   same expression (brief scenario 2).
@@ -185,19 +183,14 @@ interface Formatters { x(v: number | Date): string; y(v: number): string } // fo
     scale type; a `dot` in a `stretch` plot; a wrong-kind domain (including a log bound
     ≤ 0, or `zero: true` on log); an invalid `id`;
   - a channel whose kind does not match its resolved scale: numeric or time on band,
-    ordinal on continuous, any ordinal y, time on log (D19);
-  - `responsive` sizes that are empty, unsorted, duplicated or with an adjacent ratio
-    > 1.5625 (D21); renders that disagree on drawability (a one-shot iterable, or data ~1e6 widths
-    outside an explicit domain: M5 plan, risks).
-- Data never throws (the one exception is the `responsive` case just above). `null`, `undefined`, `NaN`, ±Infinity, values ≤ 0 on log, non-finite
+    ordinal on continuous, any ordinal y, time on log (D19).
+- Missing data never throws. `null`, `undefined`, `NaN`, ±Infinity, values ≤ 0 on log, non-finite
   projections and nullish data are missing, breaking lines and areas as Plot's `defined`.
 - A mark reads its `Iterable` once. Presets call `Array.from` once; `SeriesInput.data` is
   `readonly T[]`.
 
 **Presets are thin.** Each returns one SVG from one `plot()` call (§Chart kinds as plot
-calls) and takes `width`/`height`. A responsive figure is
-`responsive(size => lineChart(data, { ...opts, ...size }))`, the same wrapper used for any
-`plot()` (D23). Other option shapes are delegated to M5.
+calls) and takes `width`/`height`. Callers may render several sizes for a responsive figure.
 
 ### Internal contract: plot ↔ marks (exact; every mark depends on it)
 ```ts
@@ -311,7 +304,15 @@ interface Scale {                               // owned by the engine
   - Ids match only between byte-identical charts, whose defs are equal and context-free.
   - No module-level counters. See D5 and R3.
 
-### Figure markup and stylesheet (exact names; user CSS depends on them)
+### Standalone SVG and the gallery
+
+`standalone(svg, css = "")` adds the SVG namespace and intrinsic dimensions from the
+viewBox where missing. Only caller-provided CSS produces a style element, as CDATA
+with `]]>` split. No stylesheet, HTML wrapper or theme ships in the library.
+
+The following layout and theme belong to the development gallery (`gallery/figure.ts`).
+The gallery exercises D21 and D23 as a consumer of the public renderers.
+
 - `responsive(render, sizes)` renders once per size and emits
   `<div class="chart-responsive[ chart-responsive-default | <hash class>]">` +
   `<div class="chart-size">{render(size)}</div>` per size in ascending width + `</div>`.
@@ -348,9 +349,6 @@ interface Scale {                               // owned by the engine
 - Light and dark defaults use `@media (prefers-color-scheme: dark)`, declared at zero
   specificity on `:root`; `--chart-color` has no page default, so charts keep inheriting
   `color`, and only a standalone root gets a default colour (M5, D-M5-3).
-- `standalone(svg, css = stylesheet)` adds `xmlns="http://www.w3.org/2000/svg"` (unless
-  present) and `width`/`height` from the viewBox, and puts
-  `<style>` (CDATA, with `]]>` split) as the root's first child.
 
 ### Font metrics
 - `FontMetrics = { widths: Float32Array; fallback: number }`:
@@ -430,7 +428,7 @@ writer's scratch byte buffer (final pass: path text as bytes, decoded once per p
   - It runs over sizes 120–1600, generated domains, and locales `en-US`, `es-AR` and
     `de-DE`.
   - Budgets: 500 gate, 50,000 long.
-  - For `responsive`: the test parses the CSS actually emitted (`stylesheet` and scoped
+  - For the gallery’s `responsive`: the test parses the CSS actually emitted (`stylesheet` and scoped
     styles) and evaluates its `@container` conditions over generated size lists and widths
     from the smallest ÷ 1.25 to 2000 px, including exact and fractional boundaries, at root
     font sizes 10 and 20 px. Exactly one render matches, and its scale is 0.8–1.25 (up to
@@ -532,9 +530,9 @@ evidence.
 | D17 | Record the sparkline-only bundle with no target | Injectable scales and formatters (non-Plot API) | Plot's runtime scale choice defeats tree-shaking; whole-library budget stays | OPEN |
 | D19 | Mixing band and continuous channels on one scale is a programmer error in v1 | Plot interning numbers against the band domain | The first consumer never needs it; small contract; allowing it later breaks nothing | OPEN |
 | D20 | On a log scale the zero hint is ignored, and zero-based bars and areas extend to the frame bottom, as `baseline: "frame"` | Throw; draw nothing (Plot gives an invalid domain) | Deviation: the one rule that draws something sensible | OPEN |
-| D21 | `responsive` takes N sizes, shows the widest ≤ container × 1.25, and requires adjacent ratio ≤ 1.5625 | Two renders, wide and narrow (shows 7px text at 520–720px) | Bounded display scale is the only way a viewBox SVG keeps text readable at every width | OPEN |
+| D21 | The gallery’s `responsive` takes N sizes, shows the widest ≤ container × 1.25, and requires adjacent ratio ≤ 1.5625 | Two renders, wide and narrow (shows 7px text at 520–720px) | Bounded display scale is the only way a viewBox SVG keeps text readable at every width | OPEN |
 | D22 | Default tick `font.size` 12.5 | Plot's 10 | Deviation: lands at 10–16 px under D21 | OPEN |
-| D23 | Presets always return one SVG; `responsive()` wraps any render function | Presets return a figure when unsized | Gabriel's choice: one composable layer for presets and plots alike | LOCKED |
+| D23 | Presets always return one SVG. The gallery wraps render functions for responsive layouts | Presets return a figure when unsized | Gabriel's choice: one composable layer for presets and plots alike | LOCKED |
 | D18 | Formatters use `"en-US"` when `locale` is malformed (the `RangeError` is caught) or unsupported (`supportedLocalesOf` is empty), never the host default | Throw; `Intl`'s host fallback | Locale is often request data; data never throws; output must not depend on the host (I1) | OPEN |
 
 ## Delegated decisions

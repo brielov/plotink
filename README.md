@@ -1,7 +1,7 @@
 # plotink
 
 Server-side SVG charts for TypeScript. Observable Plot's model (marks on a plot), a
-d3-canonical engine, CSS-only theming, zero runtime dependencies.
+d3-canonical engine, caller-styled SVG, zero runtime dependencies.
 
 Not published to npm. Install it directly from GitHub and pin to a tag:
 
@@ -43,11 +43,8 @@ const svg = plot({
   throw; what throws is a channel whose kind a mark cannot draw (a string or boolean x on
   `line`, `areaY`, `dot` or rules, see Scale type; y values are read as numbers), since that is a bug in the call, not
   in the data.
-- Colours come from CSS: everything is painted with `currentColor`, so the chart takes the
-  text colour of its container. Classes (`chart`, `chart-line`, `chart-area`, `chart-bar`,
-  `chart-dot`, `chart-rule`, `chart-grid`, `chart-zero`, `chart-axis`, `chart-tick`,
-  `chart-stretch`) let you restyle it. With `stylesheet` on the page, tick labels, grid
-  and the zero line take the tokens in Theming instead.
+- Plotink returns SVG. Your application owns the surrounding HTML, layout, typography and
+  colours. Marks use `currentColor` by default. See [Styling](#styling) for the class hooks.
 
 ### `plot(options)`
 
@@ -155,9 +152,9 @@ Every mark takes `data` (any iterable, read once) and options. Channels (`x`, `y
   down). With numbers alone, `barY([3, 5, 2])` uses the index as x. Rows sharing a key
   overlap; bars are never stacked.
 - **`dot(data, { x, y, r })`**: a circle per point, radius `r` (default 3), stroked like
-  Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre in
-  `var(--chart-surface)`, for a latest-point marker. `stylesheet` defines `--chart-surface`
-  (white, or near-black in dark mode); set it to your page background if that differs.
+  Plot's unless you give a `fill`. `glow: true` adds a soft halo and a centre circle
+  with `class="chart-dot-core"` and `fill="none"`. Set its fill to your page background
+  to show the centre.
 - **`ruleX(values)`, `ruleY(values)`**: lines across the plot at each value; the values
   join their scale's domain (`ruleY([0])` keeps 0 in view).
 
@@ -262,71 +259,46 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   `sparkline` and `multiLineChart` (its own wording) get one; `bars`, and a `lineChart`
   with a single point, do not. Pass `description` to say more.
 
-## Responsive
+## Styling
 
-```ts
-import { lineChart, responsive } from "plotink";
+Use ordinary CSS in your application. For example, a page with a white background could use
 
-const opts = { label: "Sell price", x: "date", y: "sell" } as const;
-const html = responsive((size) => lineChart(history, { ...opts, ...size }));
+```css
+.article .chart { display: block; width: 100%; height: auto; color: #195b87; }
+.article .chart-axis { fill: #444; fill-opacity: 1; }
+.article .chart-grid { stroke: #ddd; stroke-opacity: 1; }
+.article .chart-dot-core { fill: white; }
 ```
 
-`responsive(render, sizes?)` calls `render` at each size (default 360×240, 560×280,
-800×320) and wraps the results in one `<div>`; container queries show exactly one: the
-widest whose width is at most 1.25 × the container's width, so text is drawn at 0.8–1.25 of
-its size from 288 px up (narrower containers shrink the smallest). Custom `sizes` ascend,
-with adjacent widths at most 1.5625× apart, and carry their own small `<style>`; the
-defaults need `stylesheet`. Without container-query support every size shows. `render`
-must agree with itself: all `""` gives `""`, some `""` throws (pass arrays, not one-shot
-iterables, to presets inside it).
+SVG presentation attributes provide overridable defaults. Marks accept `className` and
+paint options. The root carries `chart` and optionally `chart-stretch`. Other hooks include
+`chart-line`, `chart-area`, `chart-bar`, `chart-dot`, `chart-dot-core`, `chart-rule`,
+`chart-grid`, `chart-zero`, `chart-axis`, `chart-axis-x`, `chart-axis-y` and `chart-tick`.
+Choose the font family in your CSS and pass matching metrics and size through `font`
+so the renderer can fit the labels. For a stretching sparkline, give its box a height
+and set the SVG's width and height to 100%.
 
-- **The same figure twice on a page** (main column and sidebar, tabs): give each copy its
-  own `id` (`lineChart(data, { ...opts, id: "main", ...size })`; see Ids). Otherwise a
-  copy's hidden renders can own the fade and glow masks another copy shows, and those
-  paint solid.
-- **Shrink-to-fit containers.** The figure is a size container, so it has no width of its
-  own: in an auto-width table cell, `inline-block`, a float or a flex item, give it (or its
-  box) a width, or it collapses.
-- **Content-Security-Policy.** Custom `sizes` add an inline `<style>`, which a strict
-  `style-src` blocks; every render then shows, stacked. Use the default sizes (their rules
-  are in `stylesheet`), or allow the scoped style by its hash (it is the same for the same
-  size list). Under a strict CSP, serve `stylesheet` itself from a CSS file, or allow it by
-  hash too.
-
-## Theming
-
-Add `stylesheet` once per page (`<style>${stylesheet}</style>`). It sizes charts to their
-container (`width: 100%`; stretch charts fill their box's height) and sets colour tokens
-for light and dark (`prefers-color-scheme`):
-
-| Token | Paints | Default light / dark |
-|---|---|---|
-| `--chart-text` | tick labels | `#57606a` / `#9198a1` |
-| `--chart-grid` | grid lines | `#d0d7de` / `#30363d` |
-| `--chart-zero` | the zero line | `#848d97` / `#6e7681` |
-| `--chart-surface` | glow-dot centres (your page background) | `#ffffff` / `#121212` |
-| `--chart-font` | tick font family | `system-ui, sans-serif` |
-| `--chart-color` | marks drawn in `currentColor` | unset: the container's text colour |
-
-Set any token on an ancestor (`.card { --chart-grid: #eee }`); the defaults have zero
-specificity, so yours win. Leave `--chart-color` unset to colour charts per row through CSS
-`color`.
+**Migrating from v0.1.0.** Remove the `stylesheet` and `responsive` imports. Render one
+SVG at your intended dimensions. For layouts that need different tick densities, render
+a separate SVG for each size and choose between them with your own container queries.
+Use distinct `id` values for repeated charts with masks. The development gallery shows
+one approach in `gallery/figure.ts`. Its theme and HTML wrapper live outside the library.
+Replace `--chart-surface` with a fill rule on `.chart-dot-core`.
 
 ## Standalone
 
 ```ts
 import { lineChart, standalone } from "plotink";
 
-const file = standalone(lineChart(history, { ...opts, width: 720, height: 260 }));
-// Serve as image/svg+xml, or save as .svg and use in <img src>.
+const svg = lineChart(history, { x: "date", y: "sell", width: 720, height: 260 });
+const file = standalone(svg); // Serve as image/svg+xml.
+const branded = standalone(svg, ".chart { color: #195b87 }");
 ```
 
-`standalone(svg, css = stylesheet)` adds `xmlns`, an intrinsic `width`/`height` from the
-`viewBox`, and the CSS in a `<style>`, so the file renders on its own, light and dark,
-without the host page's CSS. Inside an `<img>`, `prefers-color-scheme` is the browser's,
-not the host page's. `standalone("")` is `""`. A standalone file has no container colour,
-so marks default to `#0969da` (`#4493f8` in dark) unless `--chart-color` is set; for other
-colours, pass your own `css`.
+`standalone(svg)` adds the SVG namespace and intrinsic dimensions from the viewBox.
+It no longer embeds a default theme. To style an image used through `<img>`, pass your
+own trusted CSS as the second argument. Only a nonempty CSS string adds a `<style>`
+element. `standalone("")` returns `""`.
 
 ## Development
 

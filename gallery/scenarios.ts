@@ -1,17 +1,8 @@
-/**
- * The brief's scenarios 1, 2, 4 and 5 as gallery sections (M5 V7), built only from the
- * public API, plus the R3 responsive pair. Each section is shown in a light and a dark panel.
- */
-import {
-  bars,
-  line,
-  lineChart,
-  multiLineChart,
-  responsive,
-  sparkline,
-  standalone,
-} from "../src/index.ts";
+/** Gallery scenarios 1, 2, 4 and 5 and the R3 pair, each in light and dark panels. */
+
+import { bars, line, lineChart, multiLineChart, sparkline, standalone } from "../src/index.ts";
 import type { SeriesInput } from "../src/index.ts";
+import { responsive, stylesheet } from "./figure.ts";
 
 /** A deterministic walk (mulberry32), as the large-series fixtures use. */
 function walk(n: number, seed: number, start = 1000): number[] {
@@ -89,6 +80,7 @@ function rows(): string {
 export const embed = () =>
   standalone(
     lineChart(history, { x: "date", y: "sell", label: "Embedded", width: 560, height: 280 }),
+    stylesheet,
   );
 
 export interface Section {
