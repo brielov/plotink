@@ -271,12 +271,12 @@ const opts = { label: "Sell price", x: "date", y: "sell" } as const;
 const html = responsive((size) => lineChart(history, { ...opts, ...size }));
 ```
 
-`responsive(render, sizes?)` calls `render` at each size (default 360×240, 560×280,
+`responsive(render, sizes?, onCSS?)` calls `render` at each size (default 360×240, 560×280,
 800×320) and wraps the results in one `<div>`; container queries show exactly one: the
 widest whose width is at most 1.25 × the container's width, so text is drawn at 0.8–1.25 of
 its size from 288 px up (narrower containers shrink the smallest). Custom `sizes` ascend,
-with adjacent widths at most 1.5625× apart, and carry their own small `<style>`; the
-defaults need `stylesheet`. Without container-query support every size shows. `render`
+with adjacent widths at most 1.5625× apart. They include a small `<style>` by default.
+The default sizes need `stylesheet`. Without container-query support every size shows. `render`
 must agree with itself: all `""` gives `""`, some `""` throws (pass arrays, not one-shot
 iterables, to presets inside it).
 
@@ -287,11 +287,29 @@ iterables, to presets inside it).
 - **Shrink-to-fit containers.** The figure is a size container, so it has no width of its
   own: in an auto-width table cell, `inline-block`, a float or a flex item, give it (or its
   box) a width, or it collapses.
-- **Content-Security-Policy.** Custom `sizes` add an inline `<style>`, which a strict
-  `style-src` blocks; every render then shows, stacked. Use the default sizes (their rules
-  are in `stylesheet`), or allow the scoped style by its hash (it is the same for the same
-  size list). Under a strict CSP, serve `stylesheet` itself from a CSS file, or allow it by
-  hash too.
+
+### External CSS
+
+Under a strict `style-src` policy, serve `stylesheet` from a CSS file. It already covers
+the default sizes. For custom sizes, pass `onCSS` to move their rules into the same file.
+Otherwise the browser can block the inline style and show all sizes at once.
+
+```ts
+import { lineChart, responsive, stylesheet } from "plotink";
+
+const styles = new Set([stylesheet]);
+const sizes = [{ width: 300, height: 200 }, { width: 450, height: 220 }];
+const html = responsive(
+  (size) => lineChart(history, { ...size, label: "Sell price", x: "date", y: "sell" }),
+  sizes,
+  (css) => styles.add(css),
+);
+const pageCSS = [...styles].join("\n"); // Serve as text/css and link from the page.
+```
+
+For each nonempty figure with custom sizes, `onCSS` receives the scoped CSS once and
+the HTML omits the inline style. Reuse the set across figures on the page to keep one
+copy per size list. Default sizes and empty figures skip the callback.
 
 ## Theming
 

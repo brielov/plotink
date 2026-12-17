@@ -205,6 +205,31 @@ describe("responsive", () => {
     expect(responsive(stub, [custom[0]!, { width: 450, height: 221 }])).not.toBe(a);
   });
 
+  test("a CSS callback moves only custom size rules out of the figure", () => {
+    const sizes = [
+      { width: 300, height: 200 },
+      { width: 450, height: 220 },
+    ];
+    const rules: string[] = [];
+    const collect = (css: string) => {
+      rules.push(css);
+    };
+    const inline = responsive(stub, sizes);
+    const html = responsive(stub, sizes, collect);
+    expect(html).not.toContain("<style>");
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toContain("@container");
+    expect(inline).toContain(`<style>${rules[0]}</style>`);
+    expect(html).toBe(inline.replace(`<style>${rules[0]}</style>`, ""));
+
+    expect(responsive(stub, undefined, collect)).toBe(responsive(stub));
+    expect(responsive(() => "", sizes, collect)).toBe("");
+    expect(rules).toHaveLength(1);
+    expect(() => responsive(stub, sizes, 1 as never)).toThrow(
+      /^plotink: responsive onCSS must be a function$/,
+    );
+  });
+
   test('all renders empty → ""; some empty → TypeError', () => {
     expect(responsive(() => "")).toBe("");
     let calls = 0;

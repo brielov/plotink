@@ -104,9 +104,17 @@ const sameSizes = (a: readonly Size[], b: readonly Size[]) =>
 /**
  * One render per size, in ascending width; exactly one shows, the widest whose width is ≤
  * the container width × 1.25 (D21). `""` when every render is `""`.
+ * Pass onCSS to collect custom size rules for an external stylesheet. This omits the
+ * inline style and calls onCSS once for a nonempty figure with nondefault sizes.
  */
-export function responsive(render: (size: Size) => string, sizes?: readonly Size[]): string {
+export function responsive(
+  render: (size: Size) => string,
+  sizes?: readonly Size[],
+  onCSS?: (css: string) => void,
+): string {
   if (typeof render !== "function") fail("responsive render must be a function");
+  if (onCSS !== undefined && typeof onCSS !== "function")
+    fail("responsive onCSS must be a function");
   const list = sizes === undefined ? DEFAULT_SIZES : checkSizes(sizes);
   const renders = list.map((s) => {
     const out: unknown = render({ width: s.width, height: s.height });
@@ -124,7 +132,9 @@ export function responsive(render: (size: Size) => string, sizes?: readonly Size
   if (!sameSizes(list, DEFAULT_SIZES)) {
     cls = `chart-r${fnv1a(list.map((s) => `${s.width}x${s.height}`).join(","))}`;
     const widths = list.map((s) => s.width);
-    style = `<style>.${cls}{container-type:inline-size}${sizeRules(`.${cls}`, widths)}</style>`;
+    const css = `.${cls}{container-type:inline-size}${sizeRules(`.${cls}`, widths)}`;
+    if (onCSS) onCSS(css);
+    else style = `<style>${css}</style>`;
   }
   let out = `<div class="chart-responsive ${cls}">${style}`;
   for (const r of renders) out += `<div class="chart-size">${r}</div>`;
