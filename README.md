@@ -253,7 +253,9 @@ bars([3, -1, 4, 2], { color: "var(--accent)" });
   build your legend with the same test so it matches. (One exception: when some series has
   Date x, a number x past the Date range, ±8.64e15 ms, is missing, and a series left with
   no two consecutive points in range is not drawn.) Its default description lists the
-  drawn series' labels (or `Series n`, by input position) with their last values.
+  drawn series' labels (or `Series n`, by input position) with their last values. A
+  `suffix` such as `"%"` follows each y tick label and each of those values. A custom
+  `description` controls its own units.
 - `bars` emphasizes the last bar and adds a zero line when a value is negative.
 - `sparkline` and `bars` stretch to their box's width and height: give the box (a table
   cell, a `div`) a height, e.g. `height: 32px`; with only a width, the chart keeps its
